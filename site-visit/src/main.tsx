@@ -8,11 +8,15 @@ import App from './App';
 registerSW({ immediate: true });
 
 async function enableMocking() {
-  if (import.meta.env.VITE_API_BASE && import.meta.env.VITE_API_BASE !== '/api') {
+  const configuredBase = import.meta.env.VITE_API_BASE;
+  if (configuredBase && !configuredBase.startsWith('/')) {
     return;
   }
   const { worker } = await import('./mocks/browser');
   await worker.start({
+    serviceWorker: {
+      url: `${import.meta.env.BASE_URL}mockServiceWorker.js`,
+    },
     onUnhandledRequest: 'bypass',
   });
 }

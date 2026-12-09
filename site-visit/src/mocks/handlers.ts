@@ -4,6 +4,11 @@ import { getSvDb } from './db';
 import { CONTEXT_FIXTURES, STAFF_DIRECTORY, TOKEN_TO_APP_REF } from './fixtures';
 
 const DEMO_OTP = '123456';
+const API_PREFIX =
+  import.meta.env.BASE_URL && import.meta.env.BASE_URL !== '/'
+    ? `${import.meta.env.BASE_URL.replace(/\/$/, '')}/api`
+    : '/api';
+const apiPath = (path: string) => `${API_PREFIX}${path}`;
 
 async function realisticDelay() {
   if (typeof window !== 'undefined' && (window as any).__MSW_FAST__) {
@@ -24,7 +29,7 @@ function errorJson(status: number, code: string, message: string) {
 
 export const handlers = [
   // POST /api/sv/session
-  http.post('/api/sv/session', async ({ request }) => {
+  http.post(apiPath('/sv/session'), async ({ request }) => {
     await realisticDelay();
     const body = (await request.json()) as { token?: string };
     const token = (body.token || '').trim();
@@ -80,7 +85,7 @@ export const handlers = [
   }),
 
   // POST /api/sv/session/verify
-  http.post('/api/sv/session/verify', async ({ request }) => {
+  http.post(apiPath('/sv/session/verify'), async ({ request }) => {
     await realisticDelay();
     const body = (await request.json()) as {
       sessionId: string;
@@ -116,7 +121,7 @@ export const handlers = [
   }),
 
   // GET /api/sv/context/:appRef
-  http.get('/api/sv/context/:appRef', async ({ params }) => {
+  http.get(apiPath('/sv/context/:appRef'), async ({ params }) => {
     await delay(150);
     const appRef = String(params.appRef).toUpperCase();
     const ctx = CONTEXT_FIXTURES[appRef];
@@ -127,7 +132,7 @@ export const handlers = [
   }),
 
   // PUT /api/sv/visits/:visitId/draft
-  http.put('/api/sv/visits/:visitId/draft', async ({ params, request }) => {
+  http.put(apiPath('/sv/visits/:visitId/draft'), async ({ params, request }) => {
     const db = getSvDb();
     if (db.forceOffline) {
       return HttpResponse.error();
@@ -140,7 +145,7 @@ export const handlers = [
   }),
 
   // POST /api/sv/visits/:visitId/photos
-  http.post('/api/sv/visits/:visitId/photos', async ({ request }) => {
+  http.post(apiPath('/sv/visits/:visitId/photos'), async ({ request }) => {
     const db = getSvDb();
     if (db.forceOffline) {
       return HttpResponse.error();
@@ -163,7 +168,7 @@ export const handlers = [
   }),
 
   // POST /api/sv/visits/:visitId/report
-  http.post('/api/sv/visits/:visitId/report', async ({ request }) => {
+  http.post(apiPath('/sv/visits/:visitId/report'), async ({ request }) => {
     const db = getSvDb();
     if (db.forceOffline) {
       return HttpResponse.error();
@@ -177,7 +182,7 @@ export const handlers = [
   }),
 
   // POST /api/sv/visits/:visitId/submit
-  http.post('/api/sv/visits/:visitId/submit', async ({ params, request }) => {
+  http.post(apiPath('/sv/visits/:visitId/submit'), async ({ params, request }) => {
     const db = getSvDb();
     if (db.forceOffline) {
       return HttpResponse.error();
@@ -195,7 +200,7 @@ export const handlers = [
   }),
 
   // GET /api/geo/reverse
-  http.get('/api/geo/reverse', async ({ request }) => {
+  http.get(apiPath('/geo/reverse'), async ({ request }) => {
     await delay(150);
     const url = new URL(request.url);
     const lat = Number(url.searchParams.get('lat') || '3.1512');
@@ -206,7 +211,7 @@ export const handlers = [
   }),
 
   // GET /api/geo/forward
-  http.get('/api/geo/forward', async ({ request }) => {
+  http.get(apiPath('/geo/forward'), async ({ request }) => {
     await delay(150);
     const url = new URL(request.url);
     const address = (url.searchParams.get('address') || '').toLowerCase();

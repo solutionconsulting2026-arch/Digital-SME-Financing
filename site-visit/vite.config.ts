@@ -5,8 +5,10 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const basePath = process.env.VERCEL ? '/sv/' : '/';
 
 export default defineConfig({
+  base: basePath,
   plugins: [
     react(),
     VitePWA({
