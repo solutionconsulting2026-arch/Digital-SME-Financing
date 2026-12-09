@@ -1,0 +1,199 @@
+import type { FinancingConcept, ProductId } from '../theme';
+
+export type Step = 'product' | 'business' | 'details' | 'documents' | 'consent' | 'submitted';
+
+export interface UploadedDraftDocument {
+  id: string;
+  category: 'BANK_STATEMENT' | 'SSM_DOCS' | 'FINANCIALS';
+  fileName: string;
+  sizeBytes: number;
+  bank?: string;
+  fromMonth?: string;
+  toMonth?: string;
+  uploadedAt: string;
+}
+
+export interface DirectorMyKadUpload {
+  directorId: string;
+  frontFileName?: string;
+  frontDataUrl?: string;
+  backFileName?: string;
+  backDataUrl?: string;
+}
+
+export interface CompanyProfile {
+  name: string;
+  entityType: string;
+  incorporationDate: string;
+  msic: { code: string; description: string };
+  registeredAddress: string;
+  paidUpCapital: number;
+  operatingAddress: string;
+  sameAsRegistered: boolean;
+  employees: string;
+  annualTurnover: string;
+  website?: string;
+  source?: 'SSM' | 'CTOS' | 'MANUAL';
+}
+
+export interface Director {
+  id: string;
+  name: string;
+  nric: string;
+  role: string;
+  sharePct: number;
+  direct: boolean;
+  source?: 'CTOS' | 'MANUAL';
+}
+
+export interface PrescreenResponse {
+  customerType: 'ETB' | 'NTB';
+  ongoingApplication: boolean;
+  ongoingRef?: string;
+  ongoingStatus?: string;
+  ongoingRm?: string;
+  ongoingRmPhone?: string;
+  ongoingRmEmail?: string;
+  ssmUnavailable?: boolean;
+  ctosNoRecord?: boolean;
+  company: {
+    name: string;
+    entityType: string;
+    incorporationDate: string;
+    msic: { code: string; description: string };
+    registeredAddress: string;
+    paidUpCapital: number;
+  };
+  directors: {
+    id: string;
+    name: string;
+    nric: string;
+    role: string;
+    sharePct: number;
+    direct: boolean;
+  }[];
+}
+
+export interface DraftApplication {
+  draftId: string;
+  step: Step;
+  productId: ProductId;
+  concept: FinancingConcept;
+  business: {
+    brn: string;
+    incorporationDate: string;
+    mobile: string;
+    email: string;
+    otpVerified: boolean;
+  };
+  prescreen?: PrescreenResponse;
+  company: CompanyProfile;
+  directors: Director[];
+  contactDirectorId?: string;
+  financing: {
+    amount: number;
+    tenureMonths: number;
+    purpose: string;
+    purposeOther?: string;
+  };
+  consents: {
+    credit: boolean;
+    pdpa: boolean;
+    declaration: boolean;
+    marketing: boolean;
+  };
+  documents?: UploadedDraftDocument[];
+  deferDocuments?: boolean;
+  mykadUploads?: Record<string, DirectorMyKadUpload>;
+  preferredBranchId?: string;
+  detailsConfirmed?: boolean;
+}
+
+export type CrmStage =
+  | 'LEAD_RECEIVED'
+  | 'PENDING_CONSENT'
+  | 'PENDING_DOCUMENTS'
+  | 'APPLICATION_RECEIVED'
+  | 'PENDING_AIP_ACCEPTANCE'
+  | 'PENDING_SITE_VISIT'
+  | 'RMTL_CONCURRENCE'
+  | 'PENDING_CREDIT_ASSESSMENT'
+  | 'APPROVED'
+  | 'DECLINED';
+
+export type TaskType =
+  | 'DIRECTOR_EKYC'
+  | 'UPLOAD_BANK_STATEMENTS'
+  | 'UPLOAD_SUPPORTING_DOC'
+  | 'AIP_OFFER'
+  | 'SITE_VISIT_SCHEDULE';
+
+export type TaskStatus = 'OPEN' | 'DONE' | 'DONE_BY_RM';
+
+export interface ApplicationTask {
+  id: string;
+  type: TaskType;
+  status: TaskStatus;
+  dueDate?: string;
+  payload: Record<string, any>;
+}
+
+export interface AipOffer {
+  amount: number;
+  tenureMonths: number;
+  ratePct: number;
+  instalment: number;
+  validUntil: string;
+  conditions: string[];
+  status: 'OFFERED' | 'ACCEPTED' | 'DECLINED' | 'CHANGE_REQUESTED';
+  declineReason?: string;
+  changeRequest?: { amount: number; tenure: number; comment: string };
+}
+
+export interface TrackedDirector {
+  id: string;
+  name: string;
+  nric: string;
+  kycStatus: 'PENDING' | 'LINK_SENT' | 'VERIFIED' | 'MISMATCH';
+  kycToken?: string;
+}
+
+export interface UploadedDocumentMeta {
+  docId: string;
+  fileName: string;
+  sizeBytes: number;
+  bank?: string;
+  fromMonth?: string;
+  toMonth?: string;
+  taskId: string;
+  uploadedAt: string;
+}
+
+export interface TrackedApplication {
+  ref: string;
+  companyName: string;
+  brn: string;
+  product: ProductId;
+  amount: number;
+  tenureMonths: number;
+  concept: FinancingConcept;
+  scorecard: 'SME_FAST_200K' | 'IPINTAS';
+  stage: CrmStage;
+  declineCategory?: string;
+  assignedRm: {
+    name: string;
+    phone: string;
+    email: string;
+  };
+  takenOverBy?: string;
+  tasks: ApplicationTask[];
+  aip?: AipOffer;
+  directors: TrackedDirector[];
+  documents: UploadedDocumentMeta[];
+  activity: { at: string; text: string }[];
+}
+
+export interface ApiError {
+  code: string;
+  message: string;
+}

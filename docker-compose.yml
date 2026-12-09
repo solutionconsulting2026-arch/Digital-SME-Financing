@@ -1,0 +1,23 @@
+services:
+  customer-digital:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE: /api
+        VITE_DEMO_MODE: "false"
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+  site-visit:
+    build:
+      context: ./site-visit
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE: /api
+        VITE_DEMO_MODE: "true"
+        VITE_CRM_URL: http://localhost:8080/apply
+    ports:
+      - "8081:80"
+    restart: unless-stopped
