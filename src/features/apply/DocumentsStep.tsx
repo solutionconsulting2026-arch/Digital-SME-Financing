@@ -1,4 +1,5 @@
-import { CRM_STAGE, syncCrmLead } from '../../lib/crm';
+import { CRM_STAGE, syncCrmLead, type CrmDocument } from '../../lib/crm';
+import { docFiles } from '../../lib/docFiles';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -30,7 +31,11 @@ export function DocumentsStep() {
   const navigate = useNavigate();
   const draft = useDraftStore((s) => s.draft);
   const addDraftDocument = useDraftStore((s) => s.addDraftDocument);
-  const removeDraftDocument = useDraftStore((s) => s.removeDraftDocument);
+  const removeDraftDocumentInStore = useDraftStore((s) => s.removeDraftDocument);
+  const removeDraftDocument = (id: string) => {
+    docFiles.delete(id);
+    removeDraftDocumentInStore(id);
+  };
   const setDeferDocuments = useDraftStore((s) => s.setDeferDocuments);
   const setStep = useDraftStore((s) => s.setStep);
 
@@ -60,8 +65,10 @@ export function DocumentsStep() {
         setUploadError(`"${file.name}" exceeds the 10 MB file size limit.`);
         return;
       }
+      const id = `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      docFiles.set(id, file);
       addDraftDocument({
-        id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id,
         category,
         fileName: file.name,
         sizeBytes: file.size,
@@ -96,6 +103,13 @@ export function DocumentsStep() {
     }
   };
 
+  /** Files picked on this step, to attach to the CRM lead (sample docs have no file). */
+  const crmDocuments = (): CrmDocument[] =>
+    (useDraftStore.getState().draft.documents || []).flatMap((d) => {
+      const file = docFiles.get(d.id);
+      return file ? [{ key: d.id, fileName: d.fileName, blob: file }] : [];
+    });
+
   const handleContinue = async () => {
     if (!canContinue) {
       setUploadError(
@@ -107,7 +121,7 @@ export function DocumentsStep() {
     setStep('consent');
     await Promise.all([
       api.saveDraft(useDraftStore.getState().draft).catch(() => {}),
-      syncCrmLead(CRM_STAGE.PENDING_CONSENT),
+      syncCrmLead(CRM_STAGE.PENDING_CONSENT, crmDocuments()),
     ]);
     setSaving(false);
     navigate('/apply/consent');

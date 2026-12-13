@@ -18,7 +18,7 @@
  *   CRMNEXT_PASSWORD    required
  *   CRMNEXT_LAYOUT_ID   default 103047
  *   CRMNEXT_PROCESS_ID  default 10000974
- *   CRMNEXT_PRODUCT     default "Home Loan"
+ *   CRMNEXT_PRODUCT     fallback product when the app's product isn't mapped (default "Term Loan")
  *   CRMNEXT_RATING      default "Hot"
  *   CRMNEXT_ASSIGN_TO   default "Mr. James Thomas"
  *   CRMNEXT_DOC_OBJECT_TYPE  default 6 (Lead) for document uploads
@@ -38,6 +38,13 @@ const LAYOUT_ID = () => Number(env('CRMNEXT_LAYOUT_ID', '103047'));
 const PROCESS_ID = () => Number(env('CRMNEXT_PROCESS_ID', '10000974'));
 
 const TIMEOUT_MS = 20000;
+
+/** Digital journey product (first screen) -> CRMNEXT Lead "Product" lookup value. */
+const PRODUCT_MAP: Record<string, string> = {
+  TL_ONLINE: 'Term Loan', // Term Loan – SME Online Financing
+  WC_LINE: 'Working Capital Loan', // Working Capital Line / Cash Line-i
+  TL_BNM: 'Medium/Long-Term Loan', // Term Loan – BNM Fund (up to 84 months)
+};
 
 type SaveObjectResult = {
   ObjectKey?: string | number;
@@ -217,7 +224,7 @@ export async function handleLead(request: Request) {
             ProcessID: PROCESS_ID(),
             LeadName: leadName,
             Rating: env('CRMNEXT_RATING', 'Hot'),
-            Product: env('CRMNEXT_PRODUCT', 'Home Loan'),
+            Product: PRODUCT_MAP[clean(body.lead?.productId, 30)] || env('CRMNEXT_PRODUCT', 'Term Loan'),
             LastName: lastName,
             AssignTo: env('CRMNEXT_ASSIGN_TO', 'Mr. James Thomas'),
           },

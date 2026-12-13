@@ -36,14 +36,19 @@ const CRM_DOC_ENDPOINT = import.meta.env.VITE_CRM_DOC_ENDPOINT || '/api/crm/docu
 export interface CrmDocument {
   key: string;
   fileName: string;
-  dataUrl: string;
+  /** Either an in-memory file/blob or a data URL. */
+  blob?: Blob;
+  dataUrl?: string;
 }
+
+/** Vercel functions accept at most 4.5 MB per request. */
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 const MAX_IMAGE_DIM = 1600;
 
 /** Images are downscaled to JPEG so each upload stays well under the 4.5 MB function limit. */
 async function toUploadBlob(doc: CrmDocument): Promise<{ blob: Blob; fileName: string }> {
-  const original = await (await fetch(doc.dataUrl)).blob();
+  const original = doc.blob ?? (await (await fetch(doc.dataUrl!)).blob());
   if (!original.type.startsWith('image/') || original.type === 'image/svg+xml') {
     return { blob: original, fileName: doc.fileName };
   }
@@ -67,6 +72,9 @@ async function toUploadBlob(doc: CrmDocument): Promise<{ blob: Blob; fileName: s
 
 async function uploadDocument(leadId: string, doc: CrmDocument) {
   const { blob, fileName } = await toUploadBlob(doc);
+  if (blob.size > MAX_UPLOAD_BYTES) {
+    throw new Error(`${fileName} is ${(blob.size / 1048576).toFixed(1)} MB; the upload limit is 4 MB`);
+  }
   const fd = new FormData();
   fd.append('leadId', leadId);
   fd.append('file', blob, fileName);
@@ -116,7 +124,7 @@ async function runSync(target: number, documents: CrmDocument[]) {
       const leadName = draft.company.name || draft.business.brn;
       const { leadId } = await callCrm({
         action: 'create',
-        lead: { leadName, lastName: contact?.name || leadName },
+        lead: { leadName, lastName: contact?.name || leadName, productId: draft.productId },
       });
       sync = { ...sync, leadId, stage: CRM_STAGE.NEW_LEAD, lastError: undefined };
       save(sync);
@@ -132,9 +140,10 @@ async function runSync(target: number, documents: CrmDocument[]) {
       }
     };
 
-    // Attach documents before the lead leaves the consent stage.
+    // Attach documents while the lead is in the stage just before `target`
+    // (Documents step: before Pending Consent; Consent step: before Credit Approval).
     if (documents.length > 0) {
-      await advanceTo(Math.min(target, CRM_STAGE.PENDING_CONSENT));
+      await advanceTo(Math.max(CRM_STAGE.NEW_LEAD, target - 1));
       for (const doc of documents) {
         if (sync.uploadedDocs?.includes(doc.key)) continue;
         try {
@@ -164,7 +173,7 @@ let queue: Promise<void> = Promise.resolve();
 
 /**
  * Create the lead if needed, then advance it until it reaches `target`.
- * `documents` are attached to the lead before it moves past Pending Consent.
+ * `documents` are attached to the lead just before its final move to `target`.
  */
 export function syncCrmLead(target: number, documents: CrmDocument[] = []): Promise<void> {
   // Never rejects: CRM problems must not block the customer journey.
