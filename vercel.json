@@ -8,20 +8,37 @@
     "site-visit": {
       "root": "site-visit",
       "framework": "vite"
+    },
+    "crm-api": {
+      "root": "crm-api"
     }
   },
   "rewrites": [
     {
+      "source": "/api/crm/:path*",
+      "destination": {
+        "service": "crm-api"
+      }
+    },
+    {
       "source": "/sv",
-      "destination": { "service": "site-visit", "path": "/" }
+      "destination": {
+        "service": "site-visit",
+        "path": "/"
+      }
     },
     {
       "source": "/sv/:path*",
-      "destination": { "service": "site-visit", "path": "/:path*" }
+      "destination": {
+        "service": "site-visit",
+        "path": "/:path*"
+      }
     },
     {
       "source": "/(.*)",
-      "destination": { "service": "app" }
+      "destination": {
+        "service": "app"
+      }
     }
   ]
 }

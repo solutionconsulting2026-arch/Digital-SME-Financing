@@ -77,7 +77,7 @@ When `VITE_DEMO_MODE=true` (configured in `.env`), the Demo OTP (`123456`) banne
 
 ## CRMNEXT Lead Integration
 
-The apply journey creates and moves a Lead in CRMNEXT through the Vercel Function `api/crm/lead.ts`. Every call logs in first (`/oauth2/token`) for a new token, then calls `crmWebApi/saveObject`. Credentials stay server-side.
+The apply journey creates and moves a Lead in CRMNEXT through the `crm-api` Vercel service (`crm-api/src/crm.ts`, a Hono app routed at `/api/crm/*` in `vercel.json`). Every call logs in first (`/oauth2/token`) for a new token, then calls `crmWebApi/saveObject`. Credentials stay server-side.
 
 | Journey step completed | CRM call | Lead status |
 |---|---|---|
@@ -89,4 +89,4 @@ The apply journey creates and moves a Lead in CRMNEXT through the Vercel Functio
 - Sync logic is in `src/lib/crm.ts`. Calls run one at a time, and if a step's call fails, the next step catches up. CRM errors never block the customer. They show in the browser console and in the Vercel function logs.
 - The lead ID and stage are saved on the draft (`draft.crm`) and shown on the confirmation page.
 - Configure `CRMNEXT_USER` and `CRMNEXT_PASSWORD` (plus the optional overrides in `.env.example`) in Vercel's environment variables.
-- Local: `vercel dev` serves the function. Plain `npm run dev` doesn't, so CRM calls are logged as failed and the journey continues.
+- Local: `vercel dev` serves all services, including `crm-api`. Plain `npm run dev` doesn't, so CRM calls are logged as failed and the journey continues.

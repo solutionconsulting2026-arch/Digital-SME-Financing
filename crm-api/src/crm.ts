@@ -1,5 +1,5 @@
 /**
- * CRMNEXT lead proxy (Vercel Function).
+ * CRMNEXT lead proxy (served by the crm-api Vercel service, see src/index.ts).
  *
  * Every call logs in first (POST /oauth2/token) to get a new access token,
  * then calls POST /crmWebApi/saveObject with that token. The browser never
@@ -22,6 +22,8 @@
  *   CRMNEXT_RATING      default "Hot"
  *   CRMNEXT_ASSIGN_TO   default "Mr. James Thomas"
  */
+
+declare const process: { env: Record<string, string | undefined> };
 
 const env = (key: string, fallback?: string) => process.env[key] || fallback || '';
 
@@ -121,7 +123,7 @@ function clean(value: unknown, max = 100) {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
-export async function POST(request: Request) {
+export async function handleLead(request: Request) {
   let body: any;
   try {
     body = await request.json();
