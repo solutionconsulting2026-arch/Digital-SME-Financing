@@ -10,7 +10,9 @@
       "framework": "vite"
     },
     "crm-api": {
-      "root": "crm-api"
+      "root": "crm-api",
+      "framework": "hono",
+      "entrypoint": "src/index.ts"
     }
   },
   "rewrites": [
