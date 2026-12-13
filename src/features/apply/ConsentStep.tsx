@@ -1,4 +1,4 @@
-import { CRM_STAGE, syncCrmLead } from '../../lib/crm';
+import { CRM_STAGE, syncCrmLead, type CrmDocument } from '../../lib/crm';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -158,6 +158,30 @@ export function ConsentStep() {
     setExpandedConsents((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  /** MyKad photos to attach to the CRM lead, one file per side per director. */
+  const myKadDocuments = (): CrmDocument[] =>
+    draft.directors.flatMap((dir) => {
+      const up = draft.mykadUploads?.[dir.id];
+      const base = dir.name.trim().replace(/[^A-Za-z0-9]+/g, '_') || dir.id;
+      const ext = (name?: string) => name?.match(/\.[A-Za-z0-9]+$/)?.[0] || '.jpg';
+      const docs: CrmDocument[] = [];
+      if (up?.frontDataUrl) {
+        docs.push({
+          key: `${dir.id}-front`,
+          fileName: `${base}_MyKad_Front${ext(up.frontFileName)}`,
+          dataUrl: up.frontDataUrl,
+        });
+      }
+      if (up?.backDataUrl) {
+        docs.push({
+          key: `${dir.id}-back`,
+          fileName: `${base}_MyKad_Back${ext(up.backFileName)}`,
+          dataUrl: up.backDataUrl,
+        });
+      }
+      return docs;
+    });
+
   const handleSubmitApplication = async () => {
     if (!allRequiredChecked) {
       setSubmitError('Please accept all required consents before submitting.');
@@ -178,7 +202,7 @@ export function ConsentStep() {
         ...draft,
         scorecard,
       });
-      await syncCrmLead(CRM_STAGE.CREDIT_APPROVAL);
+      await syncCrmLead(CRM_STAGE.CREDIT_APPROVAL, myKadDocuments());
       markSubmitted(res.ref, res.assignedRm);
       navigate(`/apply/done/${res.ref}`);
     } catch (err) {

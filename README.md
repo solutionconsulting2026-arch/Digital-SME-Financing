@@ -84,9 +84,11 @@ The apply journey creates and moves a Lead in CRMNEXT through the `crm-api` Verc
 | Business verification (OTP + SSM/CTOS) | Create | New Lead |
 | Company & director details confirmed | Update | Document Collection Pending |
 | Documents uploaded / deferred | Update | Pending Consent |
-| Consents accepted & application submitted | Update | Credit Approval in Progress |
+| Consents accepted & application submitted | Upload MyKad front/back, then Update | Credit Approval in Progress |
 
 - Sync logic is in `src/lib/crm.ts`. Calls run one at a time, and if a step's call fails, the next step catches up. CRM errors never block the customer. They show in the browser console and in the Vercel function logs.
+- MyKad photos are attached to the lead via `POST /api/crm/document` → CRMNEXT `api/v1/document/6/{leadId}` (`relatedobjectid`, `relatedobjecttype=6`, `file`). Images are downscaled to JPEG (max 1600 px) in the browser first so each upload stays under Vercel's 4.5 MB request limit. A failed upload is logged and doesn't block the lead or the customer.
+- `GET /api/crm/health` checks the CRM login only. It writes nothing.
 - The lead ID and stage are saved on the draft (`draft.crm`) and shown on the confirmation page.
 - Configure `CRMNEXT_USER` and `CRMNEXT_PASSWORD` (plus the optional overrides in `.env.example`) in Vercel's environment variables.
 - Local: `vercel dev` serves all services, including `crm-api`. Plain `npm run dev` doesn't, so CRM calls are logged as failed and the journey continues.
