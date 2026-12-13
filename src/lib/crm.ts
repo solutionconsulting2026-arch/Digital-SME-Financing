@@ -53,7 +53,11 @@ function currentSync(): CrmLeadSync {
 }
 
 function save(sync: CrmLeadSync) {
-  useDraftStore.getState().setCrm({ ...sync, updatedAt: new Date().toISOString() });
+  try {
+    useDraftStore.getState().setCrm({ ...sync, updatedAt: new Date().toISOString() });
+  } catch (err) {
+    console.warn('[crm] could not store sync state:', err);
+  }
 }
 
 async function runSync(target: number) {
@@ -91,6 +95,7 @@ let queue: Promise<void> = Promise.resolve();
 
 /** Create the lead if needed, then advance it until it reaches `target`. */
 export function syncCrmLead(target: number): Promise<void> {
-  queue = queue.then(() => runSync(target));
+  // Never rejects: CRM problems must not block the customer journey.
+  queue = queue.then(() => runSync(target)).catch((err) => console.error('[crm] sync error:', err));
   return queue;
 }
