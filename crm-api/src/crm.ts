@@ -21,6 +21,11 @@
  *   CRMNEXT_PRODUCT     default "Home Loan"
  *   CRMNEXT_RATING      default "Hot"
  *   CRMNEXT_ASSIGN_TO   default "Mr. James Thomas"
+ *   CRMNEXT_DOC_OBJECT_TYPE  default 6 (Lead) for document uploads
+ *
+ * Document upload (multipart/form-data to /api/crm/document):
+ *   leadId, file  ->  POST {root}/api/v1/document/{objectType}/{leadId}
+ *   with relatedobjectid, relatedobjecttype and file.
  */
 
 declare const process: { env: Record<string, string | undefined> };
@@ -121,6 +126,58 @@ function extractLeadId(result: SaveObjectResult): string | undefined {
 
 function clean(value: unknown, max = 100) {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+const MAX_DOC_BYTES = 4 * 1024 * 1024;
+
+export async function handleDocument(request: Request) {
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return json({ ok: false, message: 'Expected multipart/form-data' }, 400);
+  }
+  const leadId = clean(form.get('leadId'), 30);
+  const file = form.get('file');
+  if (!/^\d+$/.test(leadId)) return json({ ok: false, message: 'Numeric leadId is required' }, 400);
+  if (!(file instanceof Blob) || file.size === 0) {
+    return json({ ok: false, message: 'file is required' }, 400);
+  }
+  if (file.size > MAX_DOC_BYTES) return json({ ok: false, message: 'File is larger than 4 MB' }, 413);
+
+  const fileName = clean((file as File).name, 120) || 'document.jpg';
+  const objectType = env('CRMNEXT_DOC_OBJECT_TYPE', '6');
+
+  try {
+    const token = await login();
+    const body = new FormData();
+    body.append('relatedobjectid', leadId);
+    body.append('file', file, fileName);
+    body.append('relatedobjecttype', objectType);
+
+    const url = `${ROOT_URL()}/api/v1/document/${encodeURIComponent(objectType)}/${leadId}`;
+    console.log('[crm] document upload', url, fileName, file.size, 'bytes');
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const data = await readJson(res);
+    console.log('[crm] document response', res.status, JSON.stringify(data));
+
+    const first = Array.isArray(data) ? data[0] : data;
+    const ok = first && String(first.IsSuccess ?? first.isSuccess).toLowerCase() === 'true';
+    if (!res.ok || !ok) {
+      throw new CrmError(first?.Message || `Document upload failed (HTTP ${res.status})`, 502, data);
+    }
+    return json({ ok: true, leadId, fileId: first.FileId ?? first.fileId, message: first.Message });
+  } catch (err) {
+    const status = err instanceof CrmError ? err.status : 502;
+    const message = err instanceof Error ? err.message : 'Document upload failed';
+    console.error('[crm] document error', message, err instanceof CrmError ? JSON.stringify(err.detail) : '');
+    return json({ ok: false, message, detail: err instanceof CrmError ? err.detail : undefined }, status);
+  }
 }
 
 /** Login only: confirms credentials and connectivity without writing any data. */

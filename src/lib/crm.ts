@@ -30,6 +30,51 @@ export const CRM_STAGE = {
 } as const;
 
 const CRM_ENDPOINT = import.meta.env.VITE_CRM_ENDPOINT || '/api/crm/lead';
+const CRM_DOC_ENDPOINT = import.meta.env.VITE_CRM_DOC_ENDPOINT || '/api/crm/document';
+
+/** A file to attach to the CRM lead (e.g. a director's MyKad photo). */
+export interface CrmDocument {
+  key: string;
+  fileName: string;
+  dataUrl: string;
+}
+
+const MAX_IMAGE_DIM = 1600;
+
+/** Images are downscaled to JPEG so each upload stays well under the 4.5 MB function limit. */
+async function toUploadBlob(doc: CrmDocument): Promise<{ blob: Blob; fileName: string }> {
+  const original = await (await fetch(doc.dataUrl)).blob();
+  if (!original.type.startsWith('image/') || original.type === 'image/svg+xml') {
+    return { blob: original, fileName: doc.fileName };
+  }
+  try {
+    const bitmap = await createImageBitmap(original);
+    const scale = Math.min(1, MAX_IMAGE_DIM / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.82)
+    );
+    if (!blob) throw new Error('canvas.toBlob returned null');
+    return { blob, fileName: doc.fileName.replace(/\.[^.]+$/, '') + '.jpg' };
+  } catch (err) {
+    console.warn('[crm] image compression failed, sending original:', err);
+    return { blob: original, fileName: doc.fileName };
+  }
+}
+
+async function uploadDocument(leadId: string, doc: CrmDocument) {
+  const { blob, fileName } = await toUploadBlob(doc);
+  const fd = new FormData();
+  fd.append('leadId', leadId);
+  fd.append('file', blob, fileName);
+  const res = await fetch(CRM_DOC_ENDPOINT, { method: 'POST', body: fd });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) throw new Error(data.message || `Document upload HTTP ${res.status}`);
+  return data as { fileId?: number | string };
+}
 
 async function callCrm(body: Record<string, unknown>): Promise<{ leadId: string }> {
   const res = await fetch(CRM_ENDPOINT, {
@@ -60,7 +105,7 @@ function save(sync: CrmLeadSync) {
   }
 }
 
-async function runSync(target: number) {
+async function runSync(target: number, documents: CrmDocument[]) {
   let sync = currentSync();
 
   try {
@@ -78,12 +123,36 @@ async function runSync(target: number) {
       console.info(`[crm] Lead ${leadId} created at "${CRM_STAGES[sync.stage]}"`);
     }
 
-    while (sync.stage < target) {
-      await callCrm({ action: 'update', leadId: sync.leadId });
-      sync = { ...sync, stage: sync.stage + 1, lastError: undefined };
-      save(sync);
-      console.info(`[crm] Lead ${sync.leadId} moved to "${CRM_STAGES[sync.stage]}"`);
+    const advanceTo = async (stage: number) => {
+      while (sync.stage < stage) {
+        await callCrm({ action: 'update', leadId: sync.leadId });
+        sync = { ...sync, stage: sync.stage + 1, lastError: undefined };
+        save(sync);
+        console.info(`[crm] Lead ${sync.leadId} moved to "${CRM_STAGES[sync.stage]}"`);
+      }
+    };
+
+    // Attach documents before the lead leaves the consent stage.
+    if (documents.length > 0) {
+      await advanceTo(Math.min(target, CRM_STAGE.PENDING_CONSENT));
+      for (const doc of documents) {
+        if (sync.uploadedDocs?.includes(doc.key)) continue;
+        try {
+          const { fileId } = await uploadDocument(sync.leadId!, doc);
+          sync = { ...sync, uploadedDocs: [...(sync.uploadedDocs || []), doc.key] };
+          save(sync);
+          console.info(`[crm] Uploaded ${doc.fileName} to lead ${sync.leadId} (FileId ${fileId})`);
+        } catch (err) {
+          // A failed attachment must not stop the lead from progressing.
+          const message = err instanceof Error ? err.message : String(err);
+          console.error(`[crm] upload of ${doc.fileName} failed:`, message);
+          sync = { ...sync, lastError: message };
+          save(sync);
+        }
+      }
     }
+
+    await advanceTo(target);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error('[crm] sync failed:', message);
@@ -93,9 +162,12 @@ async function runSync(target: number) {
 
 let queue: Promise<void> = Promise.resolve();
 
-/** Create the lead if needed, then advance it until it reaches `target`. */
-export function syncCrmLead(target: number): Promise<void> {
+/**
+ * Create the lead if needed, then advance it until it reaches `target`.
+ * `documents` are attached to the lead before it moves past Pending Consent.
+ */
+export function syncCrmLead(target: number, documents: CrmDocument[] = []): Promise<void> {
   // Never rejects: CRM problems must not block the customer journey.
-  queue = queue.then(() => runSync(target)).catch((err) => console.error('[crm] sync error:', err));
+  queue = queue.then(() => runSync(target, documents)).catch((err) => console.error('[crm] sync error:', err));
   return queue;
 }

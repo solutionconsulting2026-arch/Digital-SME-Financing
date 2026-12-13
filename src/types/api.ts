@@ -118,6 +118,8 @@ export interface CrmLeadSync {
   stage: number;
   lastError?: string;
   updatedAt?: string;
+  /** Keys of documents already uploaded to the lead (prevents duplicates on retry). */
+  uploadedDocs?: string[];
 }
 
 export type CrmStage =
