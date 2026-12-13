@@ -107,6 +107,17 @@ export interface DraftApplication {
   mykadUploads?: Record<string, DirectorMyKadUpload>;
   preferredBranchId?: string;
   detailsConfirmed?: boolean;
+  crm?: CrmLeadSync;
+}
+
+/** CRMNEXT lead sync state. stage: 0 none, 1 New Lead, 2 Document Collection Pending,
+ * 3 Pending Consent, 4 Credit Approval in Progress. */
+export interface CrmLeadSync {
+  brn: string;
+  leadId?: string;
+  stage: number;
+  lastError?: string;
+  updatedAt?: string;
 }
 
 export type CrmStage =

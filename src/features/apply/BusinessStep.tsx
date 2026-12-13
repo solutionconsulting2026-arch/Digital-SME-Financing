@@ -1,3 +1,4 @@
+import { CRM_STAGE, syncCrmLead } from '../../lib/crm';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -185,7 +186,10 @@ export function BusinessStep() {
       setStep('details');
 
       const updatedDraft = useDraftStore.getState().draft;
-      await api.saveDraft(updatedDraft).catch(() => {});
+      await Promise.all([
+        api.saveDraft(updatedDraft).catch(() => {}),
+        syncCrmLead(CRM_STAGE.NEW_LEAD),
+      ]);
 
       setPrescreening(false);
       navigate('/apply/details');
