@@ -26,14 +26,14 @@
       "source": "/sv",
       "destination": {
         "service": "site-visit",
-        "path": "/"
+        "path": "/index.html"
       }
     },
     {
       "source": "/sv/:page(gate|details|locations|photos|flq|queries|recommend|review)/:rest*",
       "destination": {
         "service": "site-visit",
-        "path": "/"
+        "path": "/index.html"
       }
     },
     {
@@ -47,7 +47,7 @@
       "source": "/:page(apply|track|kyc)/:rest*",
       "destination": {
         "service": "app",
-        "path": "/"
+        "path": "/index.html"
       }
     },
     {
