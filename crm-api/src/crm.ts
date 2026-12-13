@@ -123,6 +123,17 @@ function clean(value: unknown, max = 100) {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
+/** Login only: confirms credentials and connectivity without writing any data. */
+export async function handleHealth() {
+  try {
+    await login();
+    return json({ ok: true, login: 'ok', root: ROOT_URL() });
+  } catch (err) {
+    const status = err instanceof CrmError ? err.status : 502;
+    return json({ ok: false, login: 'failed', message: err instanceof Error ? err.message : String(err) }, status);
+  }
+}
+
 export async function handleLead(request: Request) {
   let body: any;
   try {
