@@ -1,3 +1,4 @@
+import { CRM_STAGE, syncCrmLead } from '../../lib/crm';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -177,6 +178,7 @@ export function ConsentStep() {
         ...draft,
         scorecard,
       });
+      await syncCrmLead(CRM_STAGE.CREDIT_APPROVAL);
       markSubmitted(res.ref, res.assignedRm);
       navigate(`/apply/done/${res.ref}`);
     } catch (err) {

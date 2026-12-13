@@ -1,3 +1,4 @@
+import { CRM_STAGE, syncCrmLead } from '../../lib/crm';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -117,7 +118,10 @@ export function DetailsStep() {
     if (!canContinue) return;
     setSaving(true);
     setStep('documents');
-    await api.saveDraft(useDraftStore.getState().draft).catch(() => {});
+    await Promise.all([
+      api.saveDraft(useDraftStore.getState().draft).catch(() => {}),
+      syncCrmLead(CRM_STAGE.PENDING_DOCUMENTS),
+    ]);
     setSaving(false);
     navigate('/apply/documents');
   };

@@ -4,12 +4,14 @@ import { ArrowRight, Check, CheckCircle2, Copy, Mail, Phone, UserCheck } from 'l
 import { useDraftStore } from '../../store/draftStore';
 import { AppShell } from '../../app/AppShell';
 import { Button } from '../../components/Button';
+import { CRM_STAGES } from '../../lib/crm';
 
 export function Confirmation() {
   const { ref = '' } = useParams<{ ref: string }>();
   const navigate = useNavigate();
   const lastAssignedRm = useDraftStore((s) => s.lastAssignedRm);
   const resetDraft = useDraftStore((s) => s.resetDraft);
+  const crm = useDraftStore((s) => s.draft.crm);
   const [copied, setCopied] = useState(false);
 
   const rm = lastAssignedRm || {
@@ -47,6 +49,11 @@ export function Confirmation() {
             <div>
               <p className="text-12 font-medium text-muted">Application reference</p>
               <p className="mt-0.5 text-22 font-bold text-primary tabular-nums">{ref}</p>
+              {crm?.leadId && (
+                <p className="mt-1 text-12 text-muted" data-testid="crm-lead">
+                  CRM Lead #{crm.leadId} · {CRM_STAGES[crm.stage]}
+                </p>
+              )}
             </div>
             <Button variant="outline" size="sm" onClick={handleCopy}>
               {copied ? (

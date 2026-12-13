@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { FinancingConcept, ProductId } from '../theme';
 import type {
   CompanyProfile,
+  CrmLeadSync,
   Director,
   DirectorMyKadUpload,
   DraftApplication,
@@ -87,6 +88,7 @@ interface DraftStoreState {
   setPreferredBranchId: (branchId?: string) => void;
   markSubmitted: (ref: string, rm: { name: string; phone: string; email: string }) => void;
   loadDraft: (loaded: DraftApplication) => void;
+  setCrm: (crm: CrmLeadSync | undefined) => void;
   dismissDemoBanner: () => void;
   resetDraft: () => void;
 }
@@ -271,6 +273,11 @@ export const useDraftStore = create<DraftStoreState>()(
         })),
 
       loadDraft: (loaded) => set({ draft: loaded }),
+
+      setCrm: (crm) =>
+        set((state) => ({
+          draft: { ...state.draft, crm },
+        })),
 
       dismissDemoBanner: () => set({ demoBannerDismissed: true }),
 

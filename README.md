@@ -74,3 +74,19 @@ When `VITE_DEMO_MODE=true` (configured in `.env`), the Demo OTP (`123456`) banne
 - **Tenure Options:** Product cards allow 12–84 months (12–60 for Working Capital Line; all 6 standard tenures selectable in Step 2 calculator).
 - **Bank Statement Validation:** When uploading bank statements, selecting `fromMonth` and `toMonth` validates that at least a 6-month span is covered before submission.
 - **eKYC Camera Fallback:** On desktop browsers without a camera, file upload and a demo-mode sample capture button allow testing the full MyKad front/back, selfie blink liveness, OCR NRIC verification, and signature canvas flow.
+
+## CRMNEXT Lead Integration
+
+The apply journey creates and moves a Lead in CRMNEXT through the `crm-api` Vercel service (`crm-api/src/crm.ts`, a Hono app routed at `/api/crm/*` in `vercel.json`). Every call logs in first (`/oauth2/token`) for a new token, then calls `crmWebApi/saveObject`. Credentials stay server-side.
+
+| Journey step completed | CRM call | Lead status |
+|---|---|---|
+| Business verification (OTP + SSM/CTOS) | Create | New Lead |
+| Company & director details confirmed | Update | Document Collection Pending |
+| Documents uploaded / deferred | Update | Pending Consent |
+| Consents accepted & application submitted | Update | Credit Approval in Progress |
+
+- Sync logic is in `src/lib/crm.ts`. Calls run one at a time, and if a step's call fails, the next step catches up. CRM errors never block the customer. They show in the browser console and in the Vercel function logs.
+- The lead ID and stage are saved on the draft (`draft.crm`) and shown on the confirmation page.
+- Configure `CRMNEXT_USER` and `CRMNEXT_PASSWORD` (plus the optional overrides in `.env.example`) in Vercel's environment variables.
+- Local: `vercel dev` serves all services, including `crm-api`. Plain `npm run dev` doesn't, so CRM calls are logged as failed and the journey continues.
