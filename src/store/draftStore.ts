@@ -12,6 +12,36 @@ import type {
   UploadedDraftDocument,
 } from '../types/api';
 
+/** localStorage that never throws: a full quota must not break the journey. */
+const safeLocalStorage: Storage = {
+  get length() {
+    return localStorage.length;
+  },
+  clear: () => localStorage.clear(),
+  key: (i) => localStorage.key(i),
+  getItem: (k) => localStorage.getItem(k),
+  removeItem: (k) => localStorage.removeItem(k),
+  setItem: (k, v) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch (err) {
+      console.warn('[draft] could not persist draft:', err);
+    }
+  },
+};
+
+function stripMyKadImages(
+  uploads: DraftApplication['mykadUploads']
+): DraftApplication['mykadUploads'] {
+  if (!uploads) return uploads;
+  return Object.fromEntries(
+    Object.entries(uploads).map(([id, u]) => [
+      id,
+      { ...u, frontDataUrl: undefined, backDataUrl: undefined },
+    ])
+  );
+}
+
 function createEmptyDraft(): DraftApplication {
   return {
     draftId: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -289,7 +319,13 @@ export const useDraftStore = create<DraftStoreState>()(
     }),
     {
       name: 'sme-digital-v1',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
+      // MyKad photos are large base64 data URLs; persisting them overflows the
+      // ~5 MB localStorage quota. Keep them in memory only (file names persist).
+      partialize: (state) => ({
+        ...state,
+        draft: { ...state.draft, mykadUploads: stripMyKadImages(state.draft.mykadUploads) },
+      }),
     }
   )
 );
