@@ -40,7 +40,7 @@ When `VITE_DEMO_MODE=true` (configured in `.env`), the Demo OTP (`123456`) banne
 
 | BRN | Incorporation Date | Outcome |
 |---|---|---|
-| `201901031904` | `2019-03-14` | **Nusantara Organic Foods Sdn Bhd** — ETB ("Welcome back"), 3 directors (60/30/10%) |
+| `201901031904` | `2019-03-14` | **MAJU JAYA ENGINEERING SDN. BHD** — ETB ("Welcome back"), 3 directors (60/30/10%) |
 | `202001045512` | `2020-07-02` | **Vortex Logistics Sdn Bhd** — NTB, 2 directors (70/30%) |
 | `201801004421` | `2018-02-11` | **Ongoing application stop screen** (`APP-2026-01781`, RM Imran Hakim) |
 | `202201000001` | `2022-01-15` | **SSM unavailable** — manual company entry fallback |
