@@ -6,8 +6,11 @@
  * sees the CRM credentials or the token.
  *
  * Request body:
- *   { "action": "create", "lead": { "leadName": "...", "lastName": "..." } }
- *   { "action": "update", "leadId": "8389" }
+ *   { "action": "create", "lead": { "leadName": "...", "lastName": "..." }, "fields": { ... } }
+ *   { "action": "update", "leadId": "8389", "fields": { ... } }
+ *
+ * "fields" carries the application data; FIELD_MAP below turns each key into its CRM
+ * field name. Empty values are left out, so an update never blanks a field.
  *
  * Each "update" moves the lead to the next status in the CRM process:
  *   New Lead -> Document Collection Pending -> Pending Consent -> Credit Approval in Progress
@@ -45,6 +48,75 @@ const PRODUCT_MAP: Record<string, string> = {
   WC_LINE: 'Working Capital Loan', // Working Capital Line / Cash Line-i
   TL_BNM: 'Medium/Long-Term Loan', // Term Loan – BNM Fund (up to 84 months)
 };
+
+/** Application field -> CRMNEXT Lead field (API name). LeadName carries the company name. */
+export const FIELD_MAP = {
+  brn: 'Lea_ex10_199', // BRN number
+  financingPurpose: 'Lea_ex10_200',
+  tenureYears: 'Lea_ex10_25',
+  amount: 'Amount',
+  estimatedInstalment: 'Lea_ex1_10',
+  email: 'Email',
+  mobile: 'MobilePhone',
+  entityType: 'Lea_ex11_1',
+  incorporationDate: 'Lea_ex5_35', // Date of incorporation
+  msicCode: 'lea_ex11_2',
+  address: 'Address',
+  paidUpCapital: 'Lea_ex4_65',
+  turnover: 'Lea_ex3_42',
+  employees: 'Lea_ex2_82', // No. of employees
+  directorName: 'Lea_ex7_2',
+  mykadNumber: 'Lea_ex9_186',
+  ekyc: 'Lea_ex7_81',
+  contactNumber: 'Lea_ex3_54',
+} as const;
+
+type FieldKey = keyof typeof FIELD_MAP;
+
+/** Keeps known keys with a non-empty value and renames them to CRM field names. */
+function mapFields(input: unknown): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  if (!input || typeof input !== 'object') return out;
+  for (const [key, crmField] of Object.entries(FIELD_MAP) as [FieldKey, string][]) {
+    const value = (input as Record<string, unknown>)[key];
+    if (typeof value === 'number' && Number.isFinite(value)) out[crmField] = value;
+    else if (typeof value === 'string' && value.trim()) out[crmField] = value.trim().slice(0, 500);
+  }
+  return out;
+}
+
+/**
+ * Sends the object with the mapped fields. If the CRM rejects it, it tries again without the
+ * date field and then without any mapped field, so a field format the CRM does not accept
+ * never stops the lead from being created or moving to the next status.
+ */
+async function saveWithFields(
+  token: string,
+  build: (extra: Record<string, string | number>) => unknown,
+  fields: Record<string, string | number>
+): Promise<{ result: SaveObjectResult; fieldsSaved: boolean; fieldsError?: string }> {
+  if (Object.keys(fields).length === 0) {
+    return { result: await saveObject(token, [build({})]), fieldsSaved: false };
+  }
+  try {
+    return { result: await saveObject(token, [build(fields)]), fieldsSaved: true };
+  } catch (err) {
+    const firstError = err instanceof Error ? err.message : String(err);
+    console.warn('[crm] rejected with mapped fields, retrying:', firstError);
+    const withoutDate = { ...fields };
+    delete withoutDate[FIELD_MAP.incorporationDate];
+    if (Object.keys(withoutDate).length !== Object.keys(fields).length) {
+      try {
+        const result = await saveObject(token, [build(withoutDate)]);
+        return { result, fieldsSaved: true, fieldsError: `Date of incorporation not saved: ${firstError}` };
+      } catch {
+        /* fall through */
+      }
+    }
+    const result = await saveObject(token, [build({})]);
+    return { result, fieldsSaved: false, fieldsError: firstError };
+  }
+}
 
 type SaveObjectResult = {
   ObjectKey?: string | number;
@@ -213,8 +285,11 @@ export async function handleLead(request: Request) {
       if (!leadName) return json({ ok: false, message: 'lead.leadName is required' }, 400);
 
       const token = await login();
-      const result = await saveObject(token, [
-        {
+      const productName =
+        PRODUCT_MAP[clean(body.lead?.productId, 30)] || env('CRMNEXT_PRODUCT', 'Term Loan');
+      const { result, fieldsSaved, fieldsError } = await saveWithFields(
+        token,
+        (extra) => ({
           ItemId: '0',
           ItemType: 'Lead',
           ProcessMode: 'Create',
@@ -222,17 +297,19 @@ export async function handleLead(request: Request) {
           ObjectData: {
             LayoutID: LAYOUT_ID(),
             ProcessID: PROCESS_ID(),
+            ...extra,
             LeadName: leadName,
             Rating: env('CRMNEXT_RATING', 'Hot'),
-            Product: PRODUCT_MAP[clean(body.lead?.productId, 30)] || env('CRMNEXT_PRODUCT', 'Term Loan'),
+            Product: productName,
             LastName: lastName,
             AssignTo: env('CRMNEXT_ASSIGN_TO', 'Mr. James Thomas'),
           },
-        },
-      ]);
+        }),
+        mapFields(body.fields)
+      );
       const leadId = extractLeadId(result);
       if (!leadId) throw new CrmError('Lead created but no LeadId returned', 502, result);
-      return json({ ok: true, leadId, message: result.Message, result: result.Result });
+      return json({ ok: true, leadId, fieldsSaved, fieldsError, message: result.Message, result: result.Result });
     }
 
     if (body?.action === 'update') {
@@ -240,19 +317,18 @@ export async function handleLead(request: Request) {
       if (!/^\d+$/.test(leadId)) return json({ ok: false, message: 'Numeric leadId is required' }, 400);
 
       const token = await login();
-      const result = await saveObject(token, [
-        {
+      const { result, fieldsSaved, fieldsError } = await saveWithFields(
+        token,
+        (extra) => ({
           ItemId: leadId,
           ItemType: 'Lead',
           ProcessMode: 'Update',
           OutputFieldList: ['LeadId', 'StatusCode'],
-          ObjectData: {
-            LayoutID: LAYOUT_ID(),
-            ProcessID: PROCESS_ID(),
-          },
-        },
-      ]);
-      return json({ ok: true, leadId, message: result.Message, result: result.Result });
+          ObjectData: { LayoutID: LAYOUT_ID(), ProcessID: PROCESS_ID(), ...extra },
+        }),
+        mapFields(body.fields)
+      );
+      return json({ ok: true, leadId, fieldsSaved, fieldsError, message: result.Message, result: result.Result });
     }
 
     return json({ ok: false, message: 'action must be "create" or "update"' }, 400);

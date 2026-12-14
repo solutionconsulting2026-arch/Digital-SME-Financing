@@ -1,5 +1,7 @@
 import { useDraftStore } from '../store/draftStore';
 import type { CrmLeadSync } from '../types/api';
+import { theme } from '../theme';
+import { calcInstalment } from './finance';
 
 /**
  * Moves the CRMNEXT lead through the SME Financing process as the customer
@@ -94,7 +96,56 @@ async function callCrm(body: Record<string, unknown>): Promise<{ leadId: string 
   if (!res.ok || !data.ok) {
     throw new Error(data.message || `CRM proxy HTTP ${res.status}`);
   }
+  if (data.fieldsError) console.warn('[crm] some lead fields were not saved:', data.fieldsError);
   return data;
+}
+
+/** yyyy-mm-dd -> dd/mm/yyyy, the date format shown in the CRM. */
+function crmDate(iso?: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+}
+
+const num = (v: unknown) => {
+  const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\d.]/g, ''));
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+};
+
+/**
+ * Application data for the CRM lead. The server maps each key to its CRM field
+ * (see FIELD_MAP in crm-api) and skips empty values, so fields filled in later
+ * steps are added as the lead moves through its statuses.
+ */
+export function leadFields() {
+  const { draft } = useDraftStore.getState();
+  const contact = draft.directors.find((d) => d.id === draft.contactDirectorId) || draft.directors[0];
+  const product = theme.products[draft.productId];
+  const amount = num(draft.financing.amount);
+  const months = num(draft.financing.tenureMonths);
+  const mykad = contact ? draft.mykadUploads?.[contact.id] : undefined;
+  const purpose =
+    draft.financing.purpose === 'Other' ? draft.financing.purposeOther || 'Other' : draft.financing.purpose;
+  return {
+    brn: draft.business.brn,
+    financingPurpose: purpose,
+    tenureYears: months ? Math.round((months / 12) * 100) / 100 : undefined,
+    amount,
+    estimatedInstalment:
+      amount && months && product ? Math.round(calcInstalment(amount, product.ratePct, months) * 100) / 100 : undefined,
+    email: draft.business.email,
+    mobile: draft.business.mobile,
+    entityType: draft.company.entityType,
+    incorporationDate: crmDate(draft.company.incorporationDate || draft.business.incorporationDate),
+    msicCode: draft.company.msic?.code,
+    address: draft.company.registeredAddress,
+    paidUpCapital: num(draft.company.paidUpCapital),
+    turnover: num(draft.company.annualTurnover),
+    employees: draft.company.employees,
+    directorName: contact?.name,
+    mykadNumber: contact?.nric,
+    ekyc: mykad?.frontFileName && mykad?.backFileName ? 'Completed' : 'Pending',
+    contactNumber: draft.business.mobile,
+  };
 }
 
 function currentSync(): CrmLeadSync {
@@ -125,6 +176,7 @@ async function runSync(target: number, documents: CrmDocument[]) {
       const { leadId } = await callCrm({
         action: 'create',
         lead: { leadName, lastName: contact?.name || leadName, productId: draft.productId },
+        fields: leadFields(),
       });
       sync = { ...sync, leadId, stage: CRM_STAGE.NEW_LEAD, lastError: undefined };
       save(sync);
@@ -133,7 +185,7 @@ async function runSync(target: number, documents: CrmDocument[]) {
 
     const advanceTo = async (stage: number) => {
       while (sync.stage < stage) {
-        await callCrm({ action: 'update', leadId: sync.leadId });
+        await callCrm({ action: 'update', leadId: sync.leadId, fields: leadFields() });
         sync = { ...sync, stage: sync.stage + 1, lastError: undefined };
         save(sync);
         console.info(`[crm] Lead ${sync.leadId} moved to "${CRM_STAGES[sync.stage]}"`);
