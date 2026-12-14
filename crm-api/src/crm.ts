@@ -73,6 +73,13 @@ export const FIELD_MAP = {
 
 type FieldKey = keyof typeof FIELD_MAP;
 
+/** CRM phone fields hold at most 12 characters: send digits only, e.g. "+60 12-345 6789" -> "60123456789". */
+const PHONE_FIELDS = new Set<string>([FIELD_MAP.mobile, FIELD_MAP.contactNumber]);
+function phone(value: string): string {
+  const digits = value.replace(/\D/g, '');
+  return digits.length > 12 ? digits.slice(-12) : digits;
+}
+
 /** Keeps known keys with a non-empty value and renames them to CRM field names. */
 function mapFields(input: unknown): Record<string, string | number> {
   const out: Record<string, string | number> = {};
@@ -80,42 +87,70 @@ function mapFields(input: unknown): Record<string, string | number> {
   for (const [key, crmField] of Object.entries(FIELD_MAP) as [FieldKey, string][]) {
     const value = (input as Record<string, unknown>)[key];
     if (typeof value === 'number' && Number.isFinite(value)) out[crmField] = value;
-    else if (typeof value === 'string' && value.trim()) out[crmField] = value.trim().slice(0, 500);
+    else if (typeof value === 'string' && value.trim()) {
+      const v = PHONE_FIELDS.has(crmField) ? phone(value) : value.trim().slice(0, 500);
+      if (v) out[crmField] = v;
+    }
   }
   return out;
 }
 
+/** CRM screen labels, as they appear in its validation messages, for each mapped field. */
+const FIELD_LABELS: [RegExp, string][] = [
+  [/contact number/i, FIELD_MAP.contactNumber],
+  [/mobile/i, FIELD_MAP.mobile],
+  [/e-?mail/i, FIELD_MAP.email],
+  [/brn/i, FIELD_MAP.brn],
+  [/financing purpose|purpose/i, FIELD_MAP.financingPurpose],
+  [/tenure/i, FIELD_MAP.tenureYears],
+  [/instal?ment/i, FIELD_MAP.estimatedInstalment],
+  [/financing amount|\bamount\b/i, FIELD_MAP.amount],
+  [/entity/i, FIELD_MAP.entityType],
+  [/incorporation/i, FIELD_MAP.incorporationDate],
+  [/msic/i, FIELD_MAP.msicCode],
+  [/address/i, FIELD_MAP.address],
+  [/paid.?up|capital/i, FIELD_MAP.paidUpCapital],
+  [/turnover/i, FIELD_MAP.turnover],
+  [/employee/i, FIELD_MAP.employees],
+  [/director/i, FIELD_MAP.directorName],
+  [/mykad|ic number|nric/i, FIELD_MAP.mykadNumber],
+  [/ekyc|e-kyc/i, FIELD_MAP.ekyc],
+];
+
+/** The mapped field a CRM rejection message names, if it is one we sent. */
+function fieldInError(message: string, fields: Record<string, unknown>): string | undefined {
+  for (const [re, field] of FIELD_LABELS) if (re.test(message) && field in fields) return field;
+  if (/date/i.test(message) && FIELD_MAP.incorporationDate in fields) return FIELD_MAP.incorporationDate;
+  return undefined;
+}
+
 /**
- * Sends the object with the mapped fields. If the CRM rejects it, it tries again without the
- * date field and then without any mapped field, so a field format the CRM does not accept
- * never stops the lead from being created or moving to the next status.
+ * Sends the object with the mapped fields. When the CRM rejects one field, only that field is
+ * dropped and the rest are sent again, so one bad value never empties the whole lead. If the
+ * message names no field we sent, the lead is still saved without the mapped fields.
  */
 async function saveWithFields(
   token: string,
   build: (extra: Record<string, string | number>) => unknown,
   fields: Record<string, string | number>
 ): Promise<{ result: SaveObjectResult; fieldsSaved: boolean; fieldsError?: string }> {
-  if (Object.keys(fields).length === 0) {
-    return { result: await saveObject(token, [build({})]), fieldsSaved: false };
-  }
-  try {
-    return { result: await saveObject(token, [build(fields)]), fieldsSaved: true };
-  } catch (err) {
-    const firstError = err instanceof Error ? err.message : String(err);
-    console.warn('[crm] rejected with mapped fields, retrying:', firstError);
-    const withoutDate = { ...fields };
-    delete withoutDate[FIELD_MAP.incorporationDate];
-    if (Object.keys(withoutDate).length !== Object.keys(fields).length) {
-      try {
-        const result = await saveObject(token, [build(withoutDate)]);
-        return { result, fieldsSaved: true, fieldsError: `Date of incorporation not saved: ${firstError}` };
-      } catch {
-        /* fall through */
-      }
+  let current = { ...fields };
+  const errors: string[] = [];
+  for (let attempt = 0; attempt < 8 && Object.keys(current).length > 0; attempt++) {
+    try {
+      const result = await saveObject(token, [build(current)]);
+      return { result, fieldsSaved: true, fieldsError: errors.length ? errors.join(' | ') : undefined };
+    } catch (err) {
+      const message = (err instanceof Error ? err.message : String(err)).trim();
+      const bad = fieldInError(message, current);
+      console.warn('[crm] rejected with mapped fields:', message, bad ? `-> dropping ${bad}` : '-> dropping all');
+      errors.push(bad ? `${bad} not saved: ${message}` : message);
+      if (!bad) break;
+      delete current[bad];
     }
-    const result = await saveObject(token, [build({})]);
-    return { result, fieldsSaved: false, fieldsError: firstError };
   }
+  const result = await saveObject(token, [build({})]);
+  return { result, fieldsSaved: false, fieldsError: errors.join(' | ') };
 }
 
 type SaveObjectResult = {
