@@ -170,12 +170,10 @@ async function runSync(target: number, documents: CrmDocument[]) {
   try {
     if (!sync.leadId) {
       const { draft } = useDraftStore.getState();
-      const contact =
-        draft.directors.find((d) => d.id === draft.contactDirectorId) || draft.directors[0];
       const leadName = draft.company.name || draft.business.brn;
       const { leadId } = await callCrm({
         action: 'create',
-        lead: { leadName, lastName: contact?.name || leadName, productId: draft.productId },
+        lead: { leadName, lastName: leadName, productId: draft.productId },
         fields: leadFields(),
       });
       sync = { ...sync, leadId, stage: CRM_STAGE.NEW_LEAD, lastError: undefined };
