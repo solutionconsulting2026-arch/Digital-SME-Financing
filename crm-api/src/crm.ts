@@ -39,6 +39,8 @@ const ROOT_URL = () =>
   env('CRMNEXT_ROOT_URL', 'https://presales.businessbywire.com/restapimeadg').replace(/\/+$/, '');
 const LAYOUT_ID = () => Number(env('CRMNEXT_LAYOUT_ID', '103047'));
 const PROCESS_ID = () => Number(env('CRMNEXT_PROCESS_ID', '10000974'));
+/** Related Account (CompanyName) every demo lead is linked to: account 00002517, MAJU JAYA ENGINEERING SDN. BHD. */
+const ACCOUNT_ID = () => Number(env('CRMNEXT_ACCOUNT_ID', '2517'));
 
 const TIMEOUT_MS = 20000;
 
@@ -51,7 +53,7 @@ const PRODUCT_MAP: Record<string, string> = {
 
 /** Application field -> CRMNEXT Lead field (API name). LeadName carries the company name. */
 export const FIELD_MAP = {
-  brn: 'Lea_ex10_199', // BRN number
+  brn: 'Lea_ex11_6', // BRN number
   financingPurpose: 'Lea_ex10_200',
   tenureYears: 'Lea_ex10_25',
   amount: 'Amount',
@@ -101,6 +103,7 @@ const FIELD_LABELS: [RegExp, string][] = [
   [/mobile/i, FIELD_MAP.mobile],
   [/e-?mail/i, FIELD_MAP.email],
   [/brn/i, FIELD_MAP.brn],
+  [/company|account/i, 'CompanyName'],
   [/financing purpose|purpose/i, FIELD_MAP.financingPurpose],
   [/tenure/i, FIELD_MAP.tenureYears],
   [/instal?ment/i, FIELD_MAP.estimatedInstalment],
@@ -340,7 +343,7 @@ export async function handleLead(request: Request) {
             AssignTo: env('CRMNEXT_ASSIGN_TO', 'Mr. James Thomas'),
           },
         }),
-        mapFields(body.fields)
+        { CompanyName: ACCOUNT_ID(), ...mapFields(body.fields) }
       );
       const leadId = extractLeadId(result);
       if (!leadId) throw new CrmError('Lead created but no LeadId returned', 502, result);

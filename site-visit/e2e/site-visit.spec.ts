@@ -25,7 +25,7 @@ test.describe('SME Site Visit Mobile E2E', () => {
     await page.getByLabel(/6-digit otp/i).fill('123456');
     await page.getByRole('button', { name: /unlock site visit/i }).click();
 
-    await expect(page.getByText('Nusantara Organic Foods Sdn Bhd')).toBeVisible({
+    await expect(page.getByText('MAJU JAYA ENGINEERING SDN. BHD')).toBeVisible({
       timeout: 10000,
     });
 

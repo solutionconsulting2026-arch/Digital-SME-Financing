@@ -23,7 +23,7 @@ describe('DetailsStep', () => {
       screen.getByText(/Welcome back\. We've used your existing records\./i)
     ).toBeInTheDocument();
     expect(
-      screen.getAllByText('Nusantara Organic Foods Sdn Bhd').length
+      screen.getAllByText('MAJU JAYA ENGINEERING SDN. BHD').length
     ).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Total: 100%')).toBeInTheDocument();
 

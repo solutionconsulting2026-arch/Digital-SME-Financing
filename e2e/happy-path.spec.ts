@@ -55,7 +55,7 @@ test.describe('RHB SME Financing Happy Path', () => {
       page.getByText(/Welcome back\. We've used your existing records\./i)
     ).toBeVisible();
     await expect(
-      page.getByText('Nusantara Organic Foods Sdn Bhd').first()
+      page.getByText('MAJU JAYA ENGINEERING SDN. BHD').first()
     ).toBeVisible();
 
     await page.screenshot({ path: `${SCREENSHOT_DIR}/step2-details-1440.png`, fullPage: true });
@@ -121,7 +121,7 @@ test.describe('RHB SME Financing Happy Path', () => {
 
     // Tracker
     await expect(page).toHaveURL(new RegExp(`/track/${appRef}`));
-    await expect(page.getByText('Nusantara Organic Foods Sdn Bhd')).toBeVisible();
+    await expect(page.getByText('MAJU JAYA ENGINEERING SDN. BHD')).toBeVisible();
 
     // Simulate CRM sending Offer in Principle -> picked up by 5s tracker poll
     await page.evaluate(async (ref) => {

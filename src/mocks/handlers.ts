@@ -121,14 +121,14 @@ export const handlers = [
       customerType: 'NTB',
       ongoingApplication: false,
       company: {
-        name: `Syarikat Demo ${cleanedBrn.slice(-4)} Sdn Bhd`,
+        name: 'MAJU JAYA ENGINEERING SDN. BHD',
         entityType: 'Private Limited (Sdn Bhd)',
         incorporationDate: body.incorporationDate,
         msic: {
-          code: '46909',
-          description: 'Other non-specialised wholesale trade n.e.c.',
+          code: '71102',
+          description: 'Engineering activities and related technical consultancy',
         },
-        registeredAddress: 'Level 10, Menara RHB, Jalan Tun Razak, 50400 Kuala Lumpur',
+        registeredAddress: 'No. 12, Jalan Maju Jaya, Taman Maju Jaya, 55100 Kuala Lumpur',
         paidUpCapital: 250000,
       },
       directors: [

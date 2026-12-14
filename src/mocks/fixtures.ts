@@ -58,15 +58,15 @@ export const PRESCREEN_FIXTURES: Record<string, PrescreenResponse> = {
     customerType: 'ETB',
     ongoingApplication: false,
     company: {
-      name: 'Nusantara Organic Foods Sdn Bhd',
+      name: 'MAJU JAYA ENGINEERING SDN. BHD',
       entityType: 'Private Limited (Sdn Bhd)',
       incorporationDate: '2019-03-14',
       msic: {
-        code: '46310',
-        description: 'Wholesale of food, beverages and agricultural goods',
+        code: '71102',
+        description: 'Engineering activities and related technical consultancy',
       },
       registeredAddress:
-        'No. 45, Jalan SS 21/37, Damansara Utama, 47400 Petaling Jaya, Selangor',
+        'No. 12, Jalan Maju Jaya, Taman Maju Jaya, 55100 Kuala Lumpur',
       paidUpCapital: 500000,
     },
     directors: [
