@@ -152,7 +152,10 @@ test.describe('RHB SME Financing Happy Path', () => {
         const otp = ((await page.getByTestId('demo-otp').innerText()).match(/\d{6}/) || [''])[0];
         for (let i = 0; i < 6; i++) await page.getByLabel(`OTP digit ${i + 1}`).fill(otp[i]);
         for (const label of ['MyKad front', 'MyKad back', 'Selfie (liveness)']) {
-          await page.getByLabel(`${label} for ${name}`).setInputFiles({ name: 'id.svg', mimeType: 'image/svg+xml', buffer: png });
+          // Opens the in-page camera; with no camera in the test browser, use its phone-camera/gallery fallback
+          await page.getByRole('button', { name: `Take ${label} for ${name}` }).click();
+          await page.getByTestId('camera').locator('input[type=file]').setInputFiles({ name: 'id.svg', mimeType: 'image/svg+xml', buffer: png });
+          await page.getByTestId('camera-use').click();
         }
         await expect(page.getByTestId('ai-identity')).toContainText(/passive liveness/i, { timeout: 8000 });
         await expect(page.getByTestId('ai-identity')).not.toContainText(/analysing/i, { timeout: 8000 });
