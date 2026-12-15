@@ -208,7 +208,9 @@ export const handlers = [
         id: d.id || `dir-${idx + 1}`,
         name: d.name,
         nric: d.nric,
-        kycStatus: 'PENDING',
+        kycStatus: ['CONSENTED', 'MANUAL'].includes(body.directorConsents?.[d.id]?.status || '')
+          ? 'VERIFIED'
+          : 'PENDING',
         kycToken: `kyc-${ref}-${d.id || idx + 1}`,
       })),
       documents: (body.documents || []).map((doc) => ({
@@ -222,6 +224,20 @@ export const handlers = [
         uploadedAt: doc.uploadedAt,
       })),
       activity: [
+        ...(Object.values(body.directorConsents || {}).some(
+          (c) => c.status === 'CONSENTED' || c.status === 'MANUAL'
+        )
+          ? [
+              {
+                at: new Date().toISOString(),
+                text: `Business owner consent received from ${
+                  Object.values(body.directorConsents || {}).filter(
+                    (c) => c.status === 'CONSENTED' || c.status === 'MANUAL'
+                  ).length
+                } director(s) before document upload.`,
+              },
+            ]
+          : []),
         ...(Object.values(body.mykadUploads || {}).some(
           (u) => u.frontFileName && u.backFileName
         )

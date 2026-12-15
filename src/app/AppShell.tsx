@@ -47,8 +47,8 @@ export function AppShell({
   const steps: StepItem[] = [
     { id: 'business', label: t('steps.business') },
     { id: 'details', label: t('steps.details') },
-    { id: 'documents', label: t('steps.documents') },
     { id: 'consent', label: t('steps.consent') },
+    { id: 'documents', label: t('steps.documents') },
   ];
 
   const selectedProduct = theme.products[draft.productId];

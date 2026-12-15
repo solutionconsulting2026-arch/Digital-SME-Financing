@@ -13,7 +13,9 @@
  * field name. Empty values are left out, so an update never blanks a field.
  *
  * Each "update" moves the lead to the next status in the CRM process:
- *   New Lead -> Document Collection Pending -> Pending Consent -> Credit Approval in Progress
+ *   New Lead -> Pending Consent -> Document Collection Pending -> Credit Approval in Progress
+ * (configure the CRM process in this order; the response's Result.StatusCode names the
+ * status the lead actually reached).
  *
  * Environment variables (set in Vercel > Project > Settings > Environment Variables):
  *   CRMNEXT_ROOT_URL    default https://presales.businessbywire.com/restapimeadg
