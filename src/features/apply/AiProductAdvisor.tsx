@@ -47,14 +47,18 @@ export function useAiRecommendation() {
   const hasInput = debounced.trim().length >= MIN_REQUIREMENT;
 
   useEffect(() => {
-    if (!hasInput) return;
+    if (!hasInput) {
+      // No need described (or it was cleared): no recommendation stands.
+      if (draft.financing.aiConfidence && !thinking) updateFinancing({ aiConfidence: undefined });
+      return;
+    }
     if (draft.productId !== rec.productId || draft.concept !== rec.concept) setProductAndConcept(rec.productId, rec.concept);
     const patch: Record<string, number> = {};
     if (draft.financing.aiConfidence !== rec.confidence) patch.aiConfidence = rec.confidence;
     if (draft.financing.tenureMonths !== rec.suggestedTenureMonths) patch.tenureMonths = rec.suggestedTenureMonths;
     if (Object.keys(patch).length) updateFinancing(patch);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasInput, rec]);
+  }, [hasInput, rec, thinking]);
 
   return { rec, hasInput, thinking, ready: hasInput && !thinking };
 }
