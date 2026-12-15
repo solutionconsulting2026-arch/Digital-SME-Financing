@@ -1,5 +1,6 @@
 import type {
   ApplicationTask,
+  CrmLeadSync,
   CrmStage,
   DraftApplication,
   PrescreenResponse,
@@ -117,6 +118,37 @@ export const api = {
         method: 'POST',
         body: fd,
       }
+    );
+  },
+
+  /** Stores the CRMNEXT lead sync state on the application record. */
+  saveApplicationCrm(ref: string, crm: CrmLeadSync) {
+    return requestJson<{ ok: boolean }>(`/applications/${encodeURIComponent(ref)}/crm`, {
+      method: 'POST',
+      body: JSON.stringify(crm),
+    });
+  },
+
+  /** A director gives consent through the link the RM sent from the CRM. */
+  submitConsent(
+    ref: string,
+    directorId: string,
+    payload: { referenceId: string; faceMatchScore: number }
+  ) {
+    return requestJson<TrackedApplication>(
+      `/applications/${encodeURIComponent(ref)}/consent/${encodeURIComponent(directorId)}`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+  },
+
+  /** The customer finishes the document link (files are uploaded first with uploadDocument). */
+  submitDocuments(
+    ref: string,
+    payload: { taskId: string; einvoice: { registered?: 'YES' | 'NO'; tin?: string } }
+  ) {
+    return requestJson<TrackedApplication>(
+      `/applications/${encodeURIComponent(ref)}/documents/submit`,
+      { method: 'POST', body: JSON.stringify(payload) }
     );
   },
 

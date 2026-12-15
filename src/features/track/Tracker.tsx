@@ -25,6 +25,8 @@ import { SheetModal } from '../../components/SheetModal';
 import { StatusStepper } from './StatusStepper';
 import { ActivityFeed } from './ActivityFeed';
 import { DirectorEkycCard } from './TaskCard/DirectorEkycCard';
+import { DirectorConsentCard } from './TaskCard/DirectorConsentCard';
+import { DocumentUploadCard } from './TaskCard/DocumentUploadCard';
 import { BankStatementsCard } from './TaskCard/BankStatementsCard';
 import { SupportingDocCard } from './TaskCard/SupportingDocCard';
 import { AipOfferCard } from './TaskCard/AipOfferCard';
@@ -316,6 +318,21 @@ export function Tracker() {
             ) : (
               <div className="space-y-4">
                 {application.tasks.map((task) => {
+                  if (task.type === 'DIRECTOR_CONSENT') {
+                    return (
+                      <DirectorConsentCard
+                        key={task.id}
+                        appRef={application.ref}
+                        task={task}
+                        directors={application.directors}
+                      />
+                    );
+                  }
+                  if (task.type === 'DOCUMENT_UPLOAD') {
+                    return (
+                      <DocumentUploadCard key={task.id} appRef={application.ref} task={task} locked={isTakenOver} />
+                    );
+                  }
                   if (task.type === 'DIRECTOR_EKYC') {
                     return (
                       <DirectorEkycCard

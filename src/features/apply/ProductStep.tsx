@@ -63,8 +63,8 @@ export function ProductStep() {
             {[
               { num: '1', title: 'Verify your business', desc: 'BRN, SSM & CTOS auto pre-fill' },
               { num: '2', title: 'Confirm details & amount', desc: 'Review directors and pick tenure' },
-              { num: '3', title: 'Upload documents', desc: 'Bank statements & SSM profile' },
-              { num: '4', title: 'MyKad, consent & submit', desc: 'Upload MyKad and get RM ref' },
+              { num: '3', title: 'Review & submit', desc: 'Get your reference and RM' },
+              { num: '4', title: 'Consent & documents', desc: 'Secure links from your RM' },
             ].map((item) => (
               <li
                 key={item.num}

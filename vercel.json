@@ -17,6 +17,14 @@
   },
   "rewrites": [
     {
+      "source": "/consent/:path*",
+      "destination": "https://consentsme.vercel.app/consent/:path*"
+    },
+    {
+      "source": "/documents/:path*",
+      "destination": "https://documentsuploadsme.vercel.app/documents/:path*"
+    },
+    {
       "source": "/api/crm/:path*",
       "destination": {
         "service": "crm-api"

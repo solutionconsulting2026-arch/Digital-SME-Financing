@@ -2,6 +2,40 @@
 
 A responsive, production-quality customer-facing web application for Malaysian SME directors to apply for business financing online, track progress live, and complete Relationship Manager (RM) tasks. Styled with the **RHB Theme** (`src/theme.ts` and `tailwind.config.ts`).
 
+## Journey and repositories
+
+The customer journey ends at submission. Consent and documents are collected afterwards through links the RM sends from the CRM. Each link is a separate app in its own repository:
+
+| Step | Who | App | Path |
+|---|---|---|---|
+| 1. Business verification | Applicant | this repo | `/apply/business` |
+| 2. Details & financing | Applicant | this repo | `/apply/details` |
+| 3. Review & submit: creates the application and the CRM lead (Pending Consent) | Applicant | this repo | `/apply/review` |
+| 4. RM sends consent links (SMS, 16-digit reference ID) | RM in CRM | this repo (Demo panel / CRM) | — |
+| 5. Business owner consent: OTP, MyKad, selfie, credit & PDPA consent, face match | Each director with 25% or more, and the applicant | **consentsme** | `/consent/:ref/:directorId` |
+| 6. RM sends document link (only after every owner has consented) | RM in CRM | this repo (Demo panel / CRM) | — |
+| 7. Documents: bank statements, SSM, financials, e-Invoice TIN | Applicant | **documentsuploadsme** | `/documents/:ref` |
+
+CRM lead statuses: New Lead → Pending Consent (on submit) → Document Collection Pending (last owner consents) → Credit Approval in Progress (documents submitted). The lead state is stored on the application record, so the links move the lead on from any phone.
+
+The two link apps are served under this domain (`vercel.json` rewrites; `vite.config.ts` proxy in dev), so they share the `/api/crm` proxy and, in demo mode, the demo data.
+
+Local dev with all three apps:
+
+```bash
+(cd ../consentsme && npm run dev -- --port 5174)
+(cd ../documentsuploadsme && npm run dev -- --port 5175)
+npm run dev
+```
+
+Full end-to-end test across the three apps:
+
+```bash
+CONSENT_APP_DIR=../consentsme DOCUMENTS_APP_DIR=../documentsuploadsme npm run test:e2e
+```
+
+Without those variables the e2e test covers the journey up to the consent links. Docker/nginx deployments must also route `/consent/` and `/documents/` to the two apps.
+
 ## Tech Stack
 
 - **React 18**, **TypeScript**, **Vite**
@@ -52,6 +86,7 @@ When `VITE_DEMO_MODE=true` (configured in `.env`), the Demo OTP (`123456`) banne
 1. Complete an application (or visit `/track/APP-2026-01781`).
 2. Click the floating **Demo** button at the bottom-left of the screen.
 3. Trigger RM/CRM actions:
+   - **CRM links**: **1. Send consent links**, then **2. Send document link** (enabled once every business owner has consented)
    - **Advance CRM stage** (or **Approve now** / **Decline now**)
    - **Send RM tasks**: Director eKYC link, 6-month Bank Statements, Supporting Document, Site Visit slot
    - **Issue Offer in Principle**: customise amount, tenure, and rate

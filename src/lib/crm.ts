@@ -7,13 +7,15 @@ import { calcInstalment } from './finance';
  * Moves the CRMNEXT lead through the SME Financing process as the customer
  * completes each step of the digital journey:
  *
- *   1  New Lead                       (Business verification done -> lead created)
- *   2  Pending Consent                (Company, directors & financing confirmed)
- *   3  Document Collection Pending    (All business owners have consented)
- *   4  Credit Approval in Progress    (Documents uploaded, declaration accepted, submitted)
+ *   1  New Lead                       (Application closed and submitted -> lead created)
+ *   2  Pending Consent                (Same call: the RM sends consent links from the CRM)
+ *   3  Document Collection Pending    (Every business owner consented through their link)
+ *   4  Credit Approval in Progress    (Customer uploaded documents through the document link)
  *
- * This is the RHB SME Online Financing order: business owner consent comes before
- * document upload. The CRM process (ProcessID 10000974) must list its statuses in the
+ * The customer journey ends at submission (business, details & financing, declaration).
+ * Consent and documents are collected afterwards through links the RM sends from the CRM:
+ * /consent/:ref/:directorId for each director, then /documents/:ref for the customer.
+ * Business owner consent comes before document upload. The CRM process (ProcessID 10000974) must list its statuses in the
  * same order, because each update call advances the lead one status. The status name
  * the CRM returns is stored as `statusName`, so the app always shows the real status.
  * Syncing to a stage catches up any missed steps in order. Calls are queued so they never overlap.
@@ -183,45 +185,62 @@ export function allOwnersConsented() {
     });
 }
 
-function currentSync(): CrmLeadSync {
-  const { draft } = useDraftStore.getState();
-  const brn = draft.business.brn;
-  // A different BRN means a different business: start a new lead.
-  if (draft.crm && draft.crm.brn === brn) return draft.crm;
-  return { brn, stage: 0 };
+/** Where a sync reads and stores lead state, and the lead data it sends. */
+export interface CrmSyncContext {
+  get(): CrmLeadSync;
+  set(sync: CrmLeadSync): void;
+  fields(): Record<string, unknown>;
+  lead(): { leadName: string; productId: string };
 }
 
-function save(sync: CrmLeadSync) {
-  try {
-    useDraftStore.getState().setCrm({ ...sync, updatedAt: new Date().toISOString() });
-  } catch (err) {
-    console.warn('[crm] could not store sync state:', err);
-  }
-}
+/** The in-progress application in this browser (used up to submission). */
+const draftContext: CrmSyncContext = {
+  get() {
+    const { draft } = useDraftStore.getState();
+    const brn = draft.business.brn;
+    // A different BRN means a different business: start a new lead.
+    if (draft.crm && draft.crm.brn === brn) return draft.crm;
+    return { brn, stage: 0 };
+  },
+  set(sync) {
+    try {
+      useDraftStore.getState().setCrm(sync);
+    } catch (err) {
+      console.warn('[crm] could not store sync state:', err);
+    }
+  },
+  fields: leadFields,
+  lead() {
+    const { draft } = useDraftStore.getState();
+    const leadName = draft.company.name || draft.business.brn;
+    return { leadName, productId: draft.productId };
+  },
+};
 
-async function runSync(target: number, documents: CrmDocument[]) {
-  let sync = currentSync();
+async function runSync(ctx: CrmSyncContext, target: number, documents: CrmDocument[]) {
+  let sync = ctx.get();
+  const save = (next: CrmLeadSync) => {
+    sync = { ...next, updatedAt: new Date().toISOString() };
+    ctx.set(sync);
+  };
 
   try {
     if (!sync.leadId) {
-      const { draft } = useDraftStore.getState();
-      const leadName = draft.company.name || draft.business.brn;
+      const { leadName, productId } = ctx.lead();
       const { leadId } = await callCrm({
         action: 'create',
-        lead: { leadName, lastName: leadName, productId: draft.productId },
-        fields: leadFields(),
+        lead: { leadName, lastName: leadName, productId },
+        fields: ctx.fields(),
       });
-      sync = { ...sync, leadId, stage: CRM_STAGE.NEW_LEAD, statusName: 'New Lead', lastError: undefined };
-      save(sync);
+      save({ ...sync, leadId, stage: CRM_STAGE.NEW_LEAD, statusName: 'New Lead', lastError: undefined });
       console.info(`[crm] Lead ${leadId} created at "${CRM_STAGES[sync.stage]}"`);
     }
 
     const advanceTo = async (stage: number) => {
       while (sync.stage < stage) {
-        const { result } = await callCrm({ action: 'update', leadId: sync.leadId, fields: leadFields() });
+        const { result } = await callCrm({ action: 'update', leadId: sync.leadId, fields: ctx.fields() });
         const statusName = statusNameOf(result);
-        sync = { ...sync, stage: sync.stage + 1, statusName, lastError: undefined };
-        save(sync);
+        save({ ...sync, stage: sync.stage + 1, statusName, lastError: undefined });
         const expected = CRM_STAGES[sync.stage];
         if (statusName && statusName.toLowerCase() !== expected.toLowerCase()) {
           console.warn(
@@ -241,15 +260,13 @@ async function runSync(target: number, documents: CrmDocument[]) {
         if (sync.uploadedDocs?.includes(doc.key)) continue;
         try {
           const { fileId } = await uploadDocument(sync.leadId!, doc);
-          sync = { ...sync, uploadedDocs: [...(sync.uploadedDocs || []), doc.key] };
-          save(sync);
+          save({ ...sync, uploadedDocs: [...(sync.uploadedDocs || []), doc.key] });
           console.info(`[crm] Uploaded ${doc.fileName} to lead ${sync.leadId} (FileId ${fileId})`);
         } catch (err) {
           // A failed attachment must not stop the lead from progressing.
           const message = err instanceof Error ? err.message : String(err);
           console.error(`[crm] upload of ${doc.fileName} failed:`, message);
-          sync = { ...sync, lastError: message };
-          save(sync);
+          save({ ...sync, lastError: message });
         }
       }
     }
@@ -260,16 +277,46 @@ async function runSync(target: number, documents: CrmDocument[]) {
     console.error('[crm] sync failed:', message);
     save({ ...sync, lastError: message });
   }
+  return sync;
 }
 
-let queue: Promise<void> = Promise.resolve();
+let queue: Promise<unknown> = Promise.resolve();
 
 /**
  * Create the lead if needed, then advance it until it reaches `target`.
  * `documents` are attached to the lead just before its final move to `target`.
+ * Without `ctx` the lead of the in-progress application in this browser is used.
+ * Resolves with the resulting sync state; never rejects, because CRM problems
+ * must not block the customer.
  */
-export function syncCrmLead(target: number, documents: CrmDocument[] = []): Promise<void> {
-  // Never rejects: CRM problems must not block the customer journey.
-  queue = queue.then(() => runSync(target, documents)).catch((err) => console.error('[crm] sync error:', err));
-  return queue;
+export function syncCrmLead(
+  target: number,
+  documents: CrmDocument[] = [],
+  ctx: CrmSyncContext = draftContext
+): Promise<CrmLeadSync> {
+  const run = queue.then(() => runSync(ctx, target, documents));
+  queue = run.catch((err) => console.error('[crm] sync error:', err));
+  return run.catch(() => ctx.get());
+}
+
+/**
+ * Sync context for a submitted application, used by the consent and document
+ * links the RM sends from the CRM. The lead state lives on the application record
+ * (not in this browser), so the link works on the director's or customer's own phone.
+ */
+export function applicationCrmContext(
+  app: { brn: string; companyName: string; product: string; crm?: CrmLeadSync },
+  fields: Record<string, unknown>,
+  persist: (sync: CrmLeadSync) => void
+): CrmSyncContext {
+  let current: CrmLeadSync = app.crm && app.crm.brn === app.brn ? app.crm : { brn: app.brn, stage: 0 };
+  return {
+    get: () => current,
+    set(sync) {
+      current = sync;
+      persist(sync);
+    },
+    fields: () => ({ brn: app.brn, ...fields }),
+    lead: () => ({ leadName: app.companyName || app.brn, productId: app.product }),
+  };
 }

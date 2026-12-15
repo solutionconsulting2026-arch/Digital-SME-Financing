@@ -3,7 +3,7 @@ import type { CrmStage } from '../../types/api';
 
 const TRACKER_STEPS = [
   { id: 'SUBMITTED', label: 'Application submitted' },
-  { id: 'VERIFICATION', label: 'Verification & documents' },
+  { id: 'VERIFICATION', label: 'Owner consent & documents' },
   { id: 'ASSESSMENT', label: 'Assessment' },
   { id: 'AIP', label: 'Offer in principle' },
   { id: 'SITE_VISIT', label: 'Site visit' },

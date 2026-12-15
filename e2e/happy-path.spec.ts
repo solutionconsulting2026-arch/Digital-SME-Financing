@@ -66,74 +66,14 @@ test.describe('RHB SME Financing Happy Path', () => {
     await page.getByLabel(/i confirm these details are correct/i).check();
     await page.getByRole('button', { name: /continue/i }).click();
 
-    // Step 3: Business owner consent (before documents, as in the RHB journey)
-    await expect(page).toHaveURL(/\/apply\/consent/);
-    const png = Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-      'base64'
-    );
-    const identity = async (scope: ReturnType<typeof page.getByTestId>, name: string) => {
-      for (const label of ['MyKad front', 'MyKad back', 'Selfie (liveness)']) {
-        await scope.getByLabel(`${label} for ${name}`).setInputFiles({ name: 'id.png', mimeType: 'image/png', buffer: png });
-      }
-    };
-
-    // Applicant (60%): MyKad + selfie + last 4 NRIC + consent + face match
-    const applicant = page.getByTestId('director-consent-dir-1');
-    await identity(applicant, 'Siti Binti Kassim');
-    await applicant.getByLabel(/last 4 digits of your mykad/i).fill('5482');
-    await applicant.getByLabel(/credit checks/i).check();
-    await applicant.getByLabel(/privacy notice/i).check();
-    await applicant.getByTestId('verify-consent-dir-1').click();
-    await expect(applicant.getByText(/verified in this application/i)).toBeVisible({ timeout: 5000 });
-
-    // Director with 30%: SMS with reference ID, then OTP + MyKad + selfie on this device
-    const owner = page.getByTestId('director-consent-dir-2');
-    await owner.getByLabel(/director's mobile number/i).fill('0129876543');
-    await owner.getByTestId('send-sms-dir-2').click();
-    const ref = (await owner.getByTestId('ref-dir-2').innerText()).replace(/\s/g, '');
-    expect(ref).toMatch(/^\d{16}$/);
-    await owner.getByTestId('on-device-dir-2').click();
-    await owner.getByLabel('Mobile number', { exact: true }).fill('0129876543');
-    await owner.getByLabel(/16-digit reference id/i).fill(ref);
-    await owner.getByLabel(/last 4 digits of mykad/i).fill('5103');
-    await owner.getByRole('button', { name: /request otp/i }).click();
-    const otp = ((await owner.getByTestId('demo-otp-dir-2').innerText()).match(/\d{6}/) || [''])[0];
-    for (let i = 0; i < 6; i++) await owner.getByLabel(`OTP digit ${i + 1}`).fill(otp[i]);
-    await identity(owner, 'Lim Wei Jian');
-    await owner.getByLabel(/credit checks/i).check();
-    await owner.getByLabel(/privacy notice/i).check();
-    await owner.getByTestId('verify-consent-dir-2').click();
-    await expect(owner.getByText(/consented through sms link/i)).toBeVisible({ timeout: 5000 });
-
-    // Director with 10% is inactive: no consent needed
-    await expect(page.getByTestId('director-consent-dir-3').getByText(/not required/i)).toBeVisible();
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/step3-consent-1440.png`, fullPage: true });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/step3-consent-390.png`, fullPage: true });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.getByRole('button', { name: /continue to documents/i }).last().click();
-
-    // Step 4: Documents, e-Invoice/TIN, declaration & submit
-    await expect(page).toHaveURL(/\/apply\/documents/);
-    await page.locator('#upload-bank-statements').setInputFiles({
-      name: 'RHB_Bank_Statements_Jun_Nov_2026.pdf',
-      mimeType: 'application/pdf',
-      buffer: Buffer.from('%PDF-1.4\n%Sample bank statement\n'),
-    });
-    await page.locator('#upload-ssm-docs').setInputFiles({
-      name: 'SSM_Company_Profile_Section14_58.pdf',
-      mimeType: 'application/pdf',
-      buffer: Buffer.from('%PDF-1.4\n%Sample SSM profile\n'),
-    });
-    await page.getByLabel('Yes', { exact: true }).check();
-    await page.getByLabel(/tax identification number/i).fill('C2517451009');
+    // Step 3: Review & submit (closes the application and creates the CRM record)
+    await expect(page).toHaveURL(/\/apply\/review/);
     await page.getByLabel(/declaration of truth/i).check();
     await page.getByLabel(/product disclosure sheet/i).check();
     await page.getByLabel(/terms & conditions/i).check();
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/step4-documents-1440.png`, fullPage: true });
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/step3-review-1440.png`, fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/step4-documents-390.png`, fullPage: true });
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/step3-review-390.png`, fullPage: true });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole('button', { name: /submit application/i }).last().click();
 
@@ -153,6 +93,92 @@ test.describe('RHB SME Financing Happy Path', () => {
     // Tracker
     await expect(page).toHaveURL(new RegExp(`/track/${appRef}`));
     await expect(page.getByText('MAJU JAYA ENGINEERING SDN. BHD')).toBeVisible();
+
+    // CRM: the document link is refused until every business owner has consented
+    const crmTask = (ref: string, type: string) =>
+      page.evaluate(
+        async ([r, t]) =>
+          (
+            await fetch(`/api/demo/applications/${r}/tasks`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ type: t }),
+            })
+          ).status,
+        [ref, type]
+      );
+    expect(await crmTask(appRef, 'DOCUMENT_UPLOAD')).toBe(409);
+
+    // CRM: send consent links to the business owners (60% applicant and 30% director; 10% needs none)
+    expect(await crmTask(appRef, 'DIRECTOR_CONSENT')).toBe(200);
+    const consentCard = page.getByTestId('consent-task');
+    await expect(consentCard).toBeVisible({ timeout: 9000 });
+    await expect(consentCard.getByText('0 of 2 consented')).toBeVisible();
+    await expect(page.getByTestId('consent-link-dir-1')).toHaveAttribute('href', `/consent/${appRef}/dir-1`);
+
+    if (process.env.CONSENT_APP_DIR && process.env.DOCUMENTS_APP_DIR) {
+      const png = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        'base64'
+      );
+      // Each director opens their SMS link (consentsme app)
+      for (const [id, name] of [
+        ['dir-1', 'Siti Binti Kassim'],
+        ['dir-2', 'Lim Wei Jian'],
+      ]) {
+        await page.goto(`/consent/${appRef}/${id}`);
+        await page.getByRole('button', { name: /fill from sms/i }).click();
+        await page.getByRole('button', { name: /request otp/i }).click();
+        const otp = ((await page.getByTestId('demo-otp').innerText()).match(/\d{6}/) || [''])[0];
+        for (let i = 0; i < 6; i++) await page.getByLabel(`OTP digit ${i + 1}`).fill(otp[i]);
+        for (const label of ['MyKad front', 'MyKad back', 'Selfie (liveness)']) {
+          await page.getByLabel(`${label} for ${name}`).setInputFiles({ name: 'id.png', mimeType: 'image/png', buffer: png });
+        }
+        await page.getByLabel(/credit checks/i).check();
+        await page.getByLabel(/privacy notice/i).check();
+        if (id === 'dir-2') {
+          await page.screenshot({ path: `${SCREENSHOT_DIR}/link-consent-1440.png`, fullPage: true });
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.screenshot({ path: `${SCREENSHOT_DIR}/link-consent-390.png`, fullPage: true });
+          await page.setViewportSize({ width: 1440, height: 900 });
+        }
+        await page.getByTestId('give-consent').click();
+        await expect(page.getByText(/consent received/i)).toBeVisible({ timeout: 8000 });
+      }
+
+      // CRM: every owner consented, so the document link can be sent
+      await page.goto(`/track/${appRef}`);
+      await expect(page.getByTestId('consent-task').getByText('2 of 2 consented')).toBeVisible({ timeout: 9000 });
+      expect(await crmTask(appRef, 'DOCUMENT_UPLOAD')).toBe(200);
+      await expect(page.getByTestId('document-link')).toBeVisible({ timeout: 9000 });
+      await page.getByTestId('document-link').click();
+
+      // Customer uploads documents (documentsuploadsme app)
+      await expect(page).toHaveURL(new RegExp(`/documents/${appRef}`));
+      await page.getByRole('button', { name: /send otp/i }).click();
+      for (let i = 0; i < 6; i++) await page.getByLabel(`OTP digit ${i + 1}`).fill('123456'[i]);
+      await page.getByRole('button', { name: /verify & continue/i }).click();
+      await page.locator('#upload-bank-statements').setInputFiles({
+        name: 'RHB_Bank_Statements_Jun_Nov_2026.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.4\n%Sample bank statement\n'),
+      });
+      await page.locator('#upload-ssm-docs').setInputFiles({
+        name: 'SSM_Company_Profile_Section14_58.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.4\n%Sample SSM profile\n'),
+      });
+      await page.getByLabel('Yes', { exact: true }).check();
+      await page.getByLabel(/tax identification number/i).fill('C2517451009');
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/link-documents-1440.png`, fullPage: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/link-documents-390.png`, fullPage: true });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.getByRole('button', { name: /submit documents/i }).click();
+      await expect(page.getByText(/documents received/i)).toBeVisible({ timeout: 8000 });
+      await page.getByRole('link', { name: /track my application/i }).click();
+      await expect(page.getByTestId('document-task').getByText('Received', { exact: true })).toBeVisible({ timeout: 9000 });
+    }
 
     // Simulate CRM sending Offer in Principle -> picked up by 5s tracker poll
     await page.evaluate(async (ref) => {
