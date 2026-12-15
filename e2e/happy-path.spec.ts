@@ -64,6 +64,15 @@ test.describe('RHB SME Financing Happy Path', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
 
     await page.getByLabel(/i confirm these details are correct/i).check();
+
+    // AI advisor: the customer describes the need, the facility is recommended (no product picker)
+    await expect(page.getByRole('radiogroup', { name: /sme financing products/i })).toHaveCount(0);
+    await page.getByLabel(/tell us what you need the financing for/i).fill(
+      'Install a CNC machine and solar panels at our factory'
+    );
+    await expect(page.getByTestId('ai-product-name')).toHaveText(/BNM Fund/, { timeout: 5000 });
+    await expect(page.getByTestId('ai-recommendation')).toContainText(/% match/);
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/step2-ai-recommendation-1440.png`, fullPage: true });
     await page.getByRole('button', { name: /continue/i }).click();
 
     // Step 3: Review & submit (closes the application and creates the CRM record)
@@ -117,9 +126,12 @@ test.describe('RHB SME Financing Happy Path', () => {
     await expect(page.getByTestId('consent-link-dir-1')).toHaveAttribute('href', `/consent/${appRef}/dir-1`);
 
     if (process.env.CONSENT_APP_DIR && process.env.DOCUMENTS_APP_DIR) {
+      // A readable 640x400 test image (passes the AI quality check; a 1x1 pixel would be flagged as blurry)
       const png = Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-        'base64'
+        `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="100%" height="100%" fill="#d9e4ef"/>${Array.from(
+          { length: 12 },
+          (_, i) => `<text x="30" y="${40 + i * 30}" font-family="sans-serif" font-size="20" fill="#1d1f24">MYKAD TEST LINE ${i + 1}</text>`
+        ).join('')}</svg>`
       );
       // Each director opens their SMS link (consentsme app)
       for (const [id, name] of [
@@ -132,8 +144,10 @@ test.describe('RHB SME Financing Happy Path', () => {
         const otp = ((await page.getByTestId('demo-otp').innerText()).match(/\d{6}/) || [''])[0];
         for (let i = 0; i < 6; i++) await page.getByLabel(`OTP digit ${i + 1}`).fill(otp[i]);
         for (const label of ['MyKad front', 'MyKad back', 'Selfie (liveness)']) {
-          await page.getByLabel(`${label} for ${name}`).setInputFiles({ name: 'id.png', mimeType: 'image/png', buffer: png });
+          await page.getByLabel(`${label} for ${name}`).setInputFiles({ name: 'id.svg', mimeType: 'image/svg+xml', buffer: png });
         }
+        await expect(page.getByTestId('ai-identity')).toContainText(/passive liveness/i, { timeout: 8000 });
+        await expect(page.getByTestId('ai-identity')).not.toContainText(/analysing/i, { timeout: 8000 });
         await page.getByLabel(/credit checks/i).check();
         await page.getByLabel(/privacy notice/i).check();
         if (id === 'dir-2') {
@@ -168,6 +182,8 @@ test.describe('RHB SME Financing Happy Path', () => {
         mimeType: 'application/pdf',
         buffer: Buffer.from('%PDF-1.4\n%Sample SSM profile\n'),
       });
+      await expect(page.getByTestId('doc-ai')).toHaveCount(2, { timeout: 8000 });
+      await expect(page.getByTestId('ai-readiness')).toContainText(/cash-flow/i);
       await page.getByLabel('Yes', { exact: true }).check();
       await page.getByLabel(/tax identification number/i).fill('C2517451009');
       await page.screenshot({ path: `${SCREENSHOT_DIR}/link-documents-1440.png`, fullPage: true });

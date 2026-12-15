@@ -1,30 +1,20 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, Check, Clock, ShieldCheck } from 'lucide-react';
-import { theme, type ProductId } from '../../theme';
-import { formatRM } from '../../lib/format';
+import { ArrowRight, Clock, FileUp, Fingerprint, Send, ShieldCheck, Sparkles } from 'lucide-react';
 import { useDraftStore } from '../../store/draftStore';
 import { AppShell } from '../../app/AppShell';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { SheetModal } from '../../components/SheetModal';
 import { ResumeModal } from './ResumeModal';
-
-const PRODUCT_ORDER: ProductId[] = ['TL_ONLINE', 'WC_LINE', 'TL_BNM'];
 
 export function ProductStep() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const draft = useDraftStore((s) => s.draft);
-  const setProductAndConcept = useDraftStore((s) => s.setProductAndConcept);
   const setStep = useDraftStore((s) => s.setStep);
 
-  const [compareOpen, setCompareOpen] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
 
-  const selectedProduct = draft.productId;
-  const rateTerm = t('landing.interestRate');
 
   const handleStart = () => {
     setStep('business');
@@ -59,12 +49,11 @@ export function ProductStep() {
           </p>
 
           {/* 4 numbered steps */}
-          <ol className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <ol className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
             {[
-              { num: '1', title: 'Verify your business', desc: 'BRN, SSM & CTOS auto pre-fill' },
-              { num: '2', title: 'Confirm details & amount', desc: 'Review directors and pick tenure' },
-              { num: '3', title: 'Review & submit', desc: 'Get your reference and RM' },
-              { num: '4', title: 'Consent & documents', desc: 'Secure links from your RM' },
+              { num: '1', title: 'Verify your business', desc: 'BRN and OTP, SSM and CTOS check' },
+              { num: '2', title: 'Tell us your need', desc: 'Amount, tenure and an AI recommendation' },
+              { num: '3', title: 'Submit to your RM', desc: 'Reference number in minutes' },
             ].map((item) => (
               <li
                 key={item.num}
@@ -82,81 +71,49 @@ export function ProductStep() {
           </ol>
         </section>
 
-        {/* Product Selection */}
-        <section aria-labelledby="product-heading" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="product-heading" className="text-22 font-semibold text-ink">
-              Choose a financing facility
+        {/* AI advisor instead of a product picker */}
+        <section aria-labelledby="ai-heading" className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          <div className="md:col-span-3 rounded-card border border-primary/25 bg-gradient-to-br from-primary-soft/60 to-surface p-5 sm:p-6">
+            <span className="inline-flex items-center gap-1.5 text-12 font-semibold uppercase tracking-wide text-primary">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              AI product advisor
+            </span>
+            <h2 id="ai-heading" className="mt-2 text-22 font-semibold text-ink">
+              No need to choose a product
             </h2>
-            <button
-              type="button"
-              onClick={() => setCompareOpen(true)}
-              className="min-h-[44px] inline-flex items-center text-14 font-medium text-primary underline underline-offset-4 hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
-            >
-              {t('landing.compareProducts')}
-            </button>
+            <p className="mt-1.5 text-14 text-muted">
+              Tell us what the money is for, in your own words. Our AI reads it with your SSM and CTOS
+              profile and recommends the facility that fits: term loan, revolving working capital line or
+              BNM-funded financing for automation and green investment.
+            </p>
+            <div className="mt-4 rounded-xl border border-line bg-surface p-3.5 text-14">
+              <p className="text-12 text-muted">You write</p>
+              <p className="mt-0.5 text-ink">“Install a CNC machine and solar panels at our factory”</p>
+              <p className="mt-2.5 text-12 text-muted">We recommend</p>
+              <p className="mt-0.5 font-semibold text-ink">
+                Term Loan – BNM Fund <span className="font-normal text-primary">· from 4.0% p.a.</span>
+              </p>
+            </div>
           </div>
-
-          <div
-            role="radiogroup"
-            aria-label="SME financing products"
-            className="grid grid-cols-1 md:grid-cols-3 gap-4"
-          >
-            {PRODUCT_ORDER.map((id) => {
-              const prod = theme.products[id];
-              const isSelected = selectedProduct === id;
-              const name = prod.defaultName;
-
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  onClick={() => setProductAndConcept(id, 'CONVENTIONAL')}
-                  className={`group text-left rounded-card border p-5 transition-colors flex flex-col justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
-                    isSelected
-                      ? 'border-primary bg-primary-soft/35 ring-1 ring-primary'
-                      : 'border-line bg-surface hover:border-primary/50'
-                  }`}
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge tone={isSelected ? 'primary' : 'neutral'}>{prod.badge}</Badge>
-                      <span
-                        className={`flex h-5 w-5 items-center justify-center rounded-full border ${
-                          isSelected
-                            ? 'border-primary bg-primary text-white'
-                            : 'border-line bg-surface'
-                        }`}
-                        aria-hidden="true"
-                      >
-                        {isSelected && <Check className="h-3.5 w-3.5" />}
-                      </span>
-                    </div>
-                    <div>
-                      <h3 className="text-16 font-semibold text-ink">{name}</h3>
-                      <p className="mt-1.5 text-14 text-muted">{prod.summary}</p>
-                    </div>
+          <div className="md:col-span-2 rounded-card border border-line bg-surface p-5 sm:p-6">
+            <h2 className="text-16 font-semibold text-ink">After you submit</h2>
+            <ol className="mt-3 space-y-3 text-14">
+              {[
+                { icon: Send, title: 'Your RM receives it in CRM', desc: 'With your CTOS result and AI recommendation' },
+                { icon: Fingerprint, title: 'Owner consent link', desc: 'OTP, MyKad and selfie with AI liveness check' },
+                { icon: FileUp, title: 'Document upload link', desc: 'AI checks each document as you upload' },
+              ].map(({ icon: Icon, title, desc }) => (
+                <li key={title} className="flex gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="font-medium text-ink">{title}</p>
+                    <p className="text-12 text-muted">{desc}</p>
                   </div>
-
-                  <div className="border-t border-line pt-3 space-y-1 text-14">
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted">Financing</span>
-                      <span className="font-semibold text-ink tabular-nums">
-                        {formatRM(prod.minAmount)} – RM 1M
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted">{rateTerm}</span>
-                      <span className="font-semibold text-primary tabular-nums">
-                        From {prod.ratePct}% p.a.
-                      </span>
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
@@ -196,59 +153,6 @@ export function ProductStep() {
           </span>
         </div>
       </div>
-
-      {/* Product Comparison Modal / Bottom Sheet */}
-      <SheetModal
-        open={compareOpen}
-        onClose={() => setCompareOpen(false)}
-        title="Compare SME financing products"
-        description="Pick the facility that best fits your business needs."
-        maxWidthClass="sm:max-w-2xl"
-      >
-        <div className="space-y-4">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-14 border-collapse">
-              <thead>
-                <tr className="border-b border-line text-12 text-muted">
-                  <th className="py-2.5 pr-3 font-medium">Feature</th>
-                  <th className="py-2.5 px-3 font-semibold text-ink">SME Online Financing</th>
-                  <th className="py-2.5 px-3 font-semibold text-ink">Working Capital Line</th>
-                  <th className="py-2.5 pl-3 font-semibold text-ink">BNM Fund</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                <tr>
-                  <td className="py-3 pr-3 text-muted">Best for</td>
-                  <td className="py-3 px-3">Working capital &amp; expansion</td>
-                  <td className="py-3 px-3">Revolving cashflow buffer</td>
-                  <td className="py-3 pl-3">Automation &amp; digitalisation</td>
-                </tr>
-                <tr>
-                  <td className="py-3 pr-3 text-muted">Facility amount</td>
-                  <td className="py-3 px-3 tabular-nums">RM 50,000 – RM 1,000,000</td>
-                  <td className="py-3 px-3 tabular-nums">RM 50,000 – RM 1,000,000</td>
-                  <td className="py-3 pl-3 tabular-nums">RM 50,000 – RM 1,000,000</td>
-                </tr>
-                <tr>
-                  <td className="py-3 pr-3 text-muted">Indicative {rateTerm.toLowerCase()}</td>
-                  <td className="py-3 px-3 font-medium text-primary tabular-nums">From 5.5% p.a.</td>
-                  <td className="py-3 px-3 font-medium text-primary tabular-nums">From 5.75% p.a.</td>
-                  <td className="py-3 pl-3 font-medium text-primary tabular-nums">From 4.0% p.a.</td>
-                </tr>
-                <tr>
-                  <td className="py-3 pr-3 text-muted">Tenure</td>
-                  <td className="py-3 px-3">12 – 84 months</td>
-                  <td className="py-3 px-3">Revolving (annual review)</td>
-                  <td className="py-3 pl-3">12 – 84 months</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div className="flex justify-end pt-2">
-            <Button onClick={() => setCompareOpen(false)}>Got it</Button>
-          </div>
-        </div>
-      </SheetModal>
 
       <ResumeModal open={resumeOpen} onClose={() => setResumeOpen(false)} />
     </AppShell>

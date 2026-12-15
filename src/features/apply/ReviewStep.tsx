@@ -125,7 +125,7 @@ export function ReviewStep() {
         <section className="rounded-card border border-line bg-surface p-5 sm:p-6 space-y-3">
           <SectionHeader title="Financing" to="/apply/details" />
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-14">
-            <Item label="Facility" value={productName} />
+            <Item label="Facility (AI recommended)" value={productName} />
             <Item
               label="Amount & tenure"
               value={`${formatRM(draft.financing.amount)} · ${draft.financing.tenureMonths} months`}

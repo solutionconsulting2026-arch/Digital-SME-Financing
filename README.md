@@ -2,6 +2,19 @@
 
 A responsive, production-quality customer-facing web application for Malaysian SME directors to apply for business financing online, track progress live, and complete Relationship Manager (RM) tasks. Styled with the **RHB Theme** (`src/theme.ts` and `tailwind.config.ts`).
 
+## Four codebases
+
+RHB SME Financing is maintained as four separate apps, each deployed on its own:
+
+| # | Journey | Repository | Live path | AI in the journey |
+|---|---|---|---|---|
+| 1 | Digital application: BRN + OTP, SSM and CTOS check, amount, tenure and need, submit to CRM | **Digital-SME-Financing** (this repo) | `/apply` | AI product advisor reads the customer's own words with the SSM sector and CTOS profile and recommends the facility. There is no product picker. |
+| 2 | Business owner consent link: verify, OTP, MyKad front/back, selfie, credit & PDPA consent | **consentsme** | `/consent/:ref/:directorId` | MyKad image quality, OCR name/MyKad match, tamper check, passive liveness, face match, plain-language consent summary |
+| 3 | Document upload link: bank statements, SSM, financials, e-Invoice TIN | **documentsuploadsme** | `/documents/:ref` | Per-file checks (format, password, type, wrong section, bank, 6-month period), readiness score, preliminary cash-flow read |
+| 4 | RM site visit | **sitevisitsme** | sitevisitsme.vercel.app | AI photo validation and annotation remarks |
+
+Set `VITE_DEMO_MODE=true` on the consentsme and documentsuploadsme Vercel projects to show the demo SMS reference, OTP and sample-file helpers.
+
 ## Journey and repositories
 
 The customer journey ends at submission. Consent and documents are collected afterwards through links the RM sends from the CRM. Each link is a separate app in its own repository:
@@ -9,7 +22,7 @@ The customer journey ends at submission. Consent and documents are collected aft
 | Step | Who | App | Path |
 |---|---|---|---|
 | 1. Business verification | Applicant | this repo | `/apply/business` |
-| 2. Details & financing | Applicant | this repo | `/apply/details` |
+| 2. Details & financing: amount, tenure, need in own words, AI-recommended facility | Applicant | this repo | `/apply/details` |
 | 3. Review & submit: creates the application and the CRM lead (Pending Consent) | Applicant | this repo | `/apply/review` |
 | 4. RM sends consent links (SMS, 16-digit reference ID) | RM in CRM | this repo (Demo panel / CRM) | — |
 | 5. Business owner consent: OTP, MyKad, selfie, credit & PDPA consent, face match | Each director with 25% or more, and the applicant | **consentsme** | `/consent/:ref/:directorId` |

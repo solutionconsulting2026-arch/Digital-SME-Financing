@@ -21,6 +21,7 @@ import { Button } from '../../components/Button';
 import { Field, inputBaseClass } from '../../components/Field';
 import { MoneySlider } from '../../components/MoneySlider';
 import { SheetModal } from '../../components/SheetModal';
+import { AiProductAdvisor } from './AiProductAdvisor';
 
 const PURPOSES = [
   'Working capital',
@@ -67,8 +68,10 @@ export function DetailsStep() {
   const isPurposeValid =
     draft.financing.purpose !== 'Other' || (draft.financing.purposeOther || '').trim().length > 0;
 
+  const isRequirementValid = (draft.financing.requirement || '').trim().length >= 8;
+
   const canContinue =
-    isShareValid && isCompanyValid && isPurposeValid && !!draft.detailsConfirmed;
+    isShareValid && isCompanyValid && isPurposeValid && isRequirementValid && !!draft.detailsConfirmed;
 
   const product = theme.products[draft.productId];
   const rateTerm = draft.concept === 'ISLAMIC' ? 'profit rate' : 'interest rate';
@@ -608,7 +611,7 @@ export function DetailsStep() {
           <div>
             <h2 className="text-22 font-semibold text-ink">Financing need</h2>
             <p className="mt-1 text-14 text-muted">
-              Choose your preferred financing amount, tenure and purpose.
+              Tell us the amount and what it is for. We recommend the facility for you.
             </p>
           </div>
 
@@ -630,7 +633,7 @@ export function DetailsStep() {
                 onChange={(e) => updateFinancing({ tenureMonths: Number(e.target.value) })}
                 className={inputBaseClass}
               >
-                {[12, 24, 36, 48, 60, 84].map((m) => (
+                {(product.tenures as readonly number[]).map((m) => (
                   <option key={m} value={m}>
                     {m} months ({m / 12} {m === 12 ? 'year' : 'years'})
                   </option>
@@ -666,6 +669,8 @@ export function DetailsStep() {
               />
             </Field>
           )}
+
+          <AiProductAdvisor />
 
           {/* Live monthly instalment box */}
           <div className="rounded-xl border border-primary/20 bg-primary-soft/45 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">

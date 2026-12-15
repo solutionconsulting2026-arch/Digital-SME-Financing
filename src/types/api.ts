@@ -118,6 +118,10 @@ export interface DraftApplication {
     tenureMonths: number;
     purpose: string;
     purposeOther?: string;
+    /** The customer's own description of the need, read by the AI product advisor. */
+    requirement?: string;
+    /** Product chosen by the AI advisor, with its confidence (%). */
+    aiConfidence?: number;
   };
   consents: {
     credit: boolean;
