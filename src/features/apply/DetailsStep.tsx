@@ -9,27 +9,15 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { theme } from '../../theme';
 import { api } from '../../lib/api';
-import { calcInstalment } from '../../lib/finance';
-import { formatDisplayDate, formatRM, formatRMDecimal, maskNRIC } from '../../lib/format';
+import { formatDisplayDate, formatRM, maskNRIC } from '../../lib/format';
 import { isValidNRIC, normalizeNRIC } from '../../lib/validation';
 import { useDraftStore } from '../../store/draftStore';
 import { AppShell } from '../../app/AppShell';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Field, inputBaseClass } from '../../components/Field';
-import { MoneySlider } from '../../components/MoneySlider';
 import { SheetModal } from '../../components/SheetModal';
-import { AiProductAdvisor } from './AiProductAdvisor';
-
-const PURPOSES = [
-  'Working capital',
-  'Purchase of equipment',
-  'Business expansion',
-  'Refinancing',
-  'Other',
-];
 
 export function DetailsStep() {
   const navigate = useNavigate();
@@ -40,7 +28,6 @@ export function DetailsStep() {
   const removeDirector = useDraftStore((s) => s.removeDirector);
   const setContactDirectorId = useDraftStore((s) => s.setContactDirectorId);
   const setDetailsConfirmed = useDraftStore((s) => s.setDetailsConfirmed);
-  const updateFinancing = useDraftStore((s) => s.updateFinancing);
   const setStep = useDraftStore((s) => s.setStep);
 
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -65,21 +52,9 @@ export function DetailsStep() {
     draft.company.name.trim().length > 0 &&
     draft.company.registeredAddress.trim().length > 0 &&
     (draft.company.sameAsRegistered || draft.company.operatingAddress.trim().length > 0);
-  const isPurposeValid =
-    draft.financing.purpose !== 'Other' || (draft.financing.purposeOther || '').trim().length > 0;
 
-  const isRequirementValid = (draft.financing.requirement || '').trim().length >= 8;
+  const canContinue = isShareValid && isCompanyValid && !!draft.detailsConfirmed;
 
-  const canContinue =
-    isShareValid && isCompanyValid && isPurposeValid && isRequirementValid && !!draft.detailsConfirmed;
-
-  const product = theme.products[draft.productId];
-  const rateTerm = draft.concept === 'ISLAMIC' ? 'profit rate' : 'interest rate';
-  const instalment = calcInstalment(
-    draft.financing.amount,
-    product.ratePct,
-    draft.financing.tenureMonths
-  );
 
   const handleAddDirector = (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,10 +94,10 @@ export function DetailsStep() {
   const handleContinue = async () => {
     if (!canContinue) return;
     setSaving(true);
-    setStep('review');
+    setStep('need');
     await api.saveDraft(useDraftStore.getState().draft).catch(() => {});
     setSaving(false);
-    navigate('/apply/review');
+    navigate('/apply/need');
   };
 
   const companySourceBadge = (
@@ -603,88 +578,6 @@ export function DetailsStep() {
                 I confirm these details are correct and reflect the current directors and shareholding of the business.
               </span>
             </label>
-          </div>
-        </section>
-
-        {/* Financing Calculator */}
-        <section className="rounded-card border border-line bg-surface p-5 sm:p-6 space-y-5">
-          <div>
-            <h2 className="text-22 font-semibold text-ink">Financing need</h2>
-            <p className="mt-1 text-14 text-muted">
-              Tell us the amount and what it is for. We recommend the facility for you.
-            </p>
-          </div>
-
-          <MoneySlider
-            id="financing-amount"
-            label="Financing amount"
-            value={draft.financing.amount}
-            min={product.minAmount}
-            max={product.maxAmount}
-            step={10000}
-            onChange={(amount) => updateFinancing({ amount })}
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field id="tenure" label="Financing tenure" required>
-              <select
-                id="tenure"
-                value={draft.financing.tenureMonths}
-                onChange={(e) => updateFinancing({ tenureMonths: Number(e.target.value) })}
-                className={inputBaseClass}
-              >
-                {(product.tenures as readonly number[]).map((m) => (
-                  <option key={m} value={m}>
-                    {m} months ({m / 12} {m === 12 ? 'year' : 'years'})
-                  </option>
-                ))}
-              </select>
-            </Field>
-
-            <Field id="purpose" label="Purpose of financing" required>
-              <select
-                id="purpose"
-                value={draft.financing.purpose}
-                onChange={(e) => updateFinancing({ purpose: e.target.value })}
-                className={inputBaseClass}
-              >
-                {PURPOSES.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
-
-          {draft.financing.purpose === 'Other' && (
-            <Field id="purpose-other" label="Please specify purpose" required>
-              <input
-                id="purpose-other"
-                type="text"
-                value={draft.financing.purposeOther || ''}
-                onChange={(e) => updateFinancing({ purposeOther: e.target.value })}
-                placeholder="Describe how the financing will be used"
-                className={inputBaseClass}
-              />
-            </Field>
-          )}
-
-          <AiProductAdvisor />
-
-          {/* Live monthly instalment box */}
-          <div className="rounded-xl border border-primary/20 bg-primary-soft/45 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <p className="text-12 font-medium text-muted">
-                Estimated monthly instalment ({product.ratePct}% p.a. {rateTerm})
-              </p>
-              <p className="text-12 text-muted mt-0.5">
-                Indicative rate only and subject to credit assessment.
-              </p>
-            </div>
-            <p className="text-22 font-bold text-primary tabular-nums" aria-live="polite">
-              {formatRMDecimal(instalment)} <span className="text-14 font-normal text-muted">/ mo</span>
-            </p>
           </div>
         </section>
 

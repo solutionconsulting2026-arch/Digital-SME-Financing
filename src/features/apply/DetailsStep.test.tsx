@@ -36,11 +36,6 @@ describe('DetailsStep', () => {
       name: /i confirm these details are correct/i,
     });
     fireEvent.click(confirmCheckbox);
-    // Still blocked until the customer describes the need for the AI advisor
-    continueButtons.forEach((btn) => expect(btn).toBeDisabled());
-    fireEvent.change(screen.getByLabelText(/tell us what you need the financing for/i), {
-      target: { value: 'Buy raw materials for a new supply contract' },
-    });
     continueButtons.forEach((btn) => expect(btn).toBeEnabled());
 
     // Change director shareholding so total != 100% -> blocked again

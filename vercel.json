@@ -52,11 +52,12 @@
       }
     },
     {
+      "source": "/:page(apply|track|kyc)",
+      "destination": "/index.html"
+    },
+    {
       "source": "/:page(apply|track|kyc)/:rest*",
-      "destination": {
-        "service": "app",
-        "path": "/index.html"
-      }
+      "destination": "/index.html"
     },
     {
       "source": "/(.*)",

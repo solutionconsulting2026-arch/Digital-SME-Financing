@@ -65,6 +65,8 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
       const target =
         draft.step === 'details'
           ? '/apply/details'
+          : draft.step === 'need'
+          ? '/apply/need'
           : draft.step === 'review'
             ? '/apply/review'
             : '/apply/business';

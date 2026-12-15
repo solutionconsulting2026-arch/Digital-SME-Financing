@@ -78,7 +78,7 @@ export function ReviewStep() {
   return (
     <AppShell
       showStepper
-      currentStepIndex={2}
+      currentStepIndex={3}
       showSummaryRail
       stickyMobileCta={
         <Button fullWidth size="lg" loading={submitting} disabled={!declared} onClick={handleSubmit}>
@@ -123,7 +123,7 @@ export function ReviewStep() {
 
         {/* Financing */}
         <section className="rounded-card border border-line bg-surface p-5 sm:p-6 space-y-3">
-          <SectionHeader title="Financing" to="/apply/details" />
+          <SectionHeader title="Financing" to="/apply/need" />
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-14">
             <Item label="Facility (AI recommended)" value={productName} />
             <Item
@@ -226,7 +226,7 @@ export function ReviewStep() {
         )}
 
         <div className="hidden sm:flex items-center justify-between pt-2">
-          <Button variant="ghost" onClick={() => navigate('/apply/details')}>
+          <Button variant="ghost" onClick={() => navigate('/apply/need')}>
             Back
           </Button>
           <Button size="lg" loading={submitting} disabled={!declared} onClick={handleSubmit}>

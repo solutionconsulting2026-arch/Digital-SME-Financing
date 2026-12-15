@@ -1,6 +1,6 @@
 import type { FinancingConcept, ProductId } from '../theme';
 
-export type Step = 'product' | 'business' | 'details' | 'review' | 'submitted';
+export type Step = 'product' | 'business' | 'details' | 'need' | 'review' | 'submitted';
 
 export interface UploadedDraftDocument {
   id: string;
