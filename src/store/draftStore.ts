@@ -5,6 +5,7 @@ import type {
   CompanyProfile,
   CrmLeadSync,
   Director,
+  DirectorConsent,
   DirectorMyKadUpload,
   DraftApplication,
   PrescreenResponse,
@@ -37,7 +38,7 @@ function stripMyKadImages(
   return Object.fromEntries(
     Object.entries(uploads).map(([id, u]) => [
       id,
-      { ...u, frontDataUrl: undefined, backDataUrl: undefined },
+      { ...u, frontDataUrl: undefined, backDataUrl: undefined, selfieDataUrl: undefined },
     ])
   );
 }
@@ -116,6 +117,8 @@ interface DraftStoreState {
   setDeferDocuments: (defer: boolean) => void;
   setDirectorMyKad: (directorId: string, partial: Partial<DirectorMyKadUpload>) => void;
   setPreferredBranchId: (branchId?: string) => void;
+  setDirectorConsent: (directorId: string, partial: Partial<DirectorConsent>) => void;
+  setEinvoice: (partial: NonNullable<DraftApplication['einvoice']>) => void;
   markSubmitted: (ref: string, rm: { name: string; phone: string; email: string }) => void;
   loadDraft: (loaded: DraftApplication) => void;
   setCrm: (crm: CrmLeadSync | undefined) => void;
@@ -289,6 +292,28 @@ export const useDraftStore = create<DraftStoreState>()(
             },
           };
         }),
+
+      setDirectorConsent: (directorId, partial) =>
+        set((state) => {
+          const prev = state.draft.directorConsents?.[directorId] || {
+            directorId,
+            status: 'PENDING' as const,
+          };
+          return {
+            draft: {
+              ...state.draft,
+              directorConsents: {
+                ...(state.draft.directorConsents || {}),
+                [directorId]: { ...prev, ...partial, directorId },
+              },
+            },
+          };
+        }),
+
+      setEinvoice: (partial) =>
+        set((state) => ({
+          draft: { ...state.draft, einvoice: { ...(state.draft.einvoice || {}), ...partial } },
+        })),
 
       setPreferredBranchId: (preferredBranchId) =>
         set((state) => ({

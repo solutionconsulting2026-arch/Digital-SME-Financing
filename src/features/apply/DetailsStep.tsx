@@ -117,13 +117,13 @@ export function DetailsStep() {
   const handleContinue = async () => {
     if (!canContinue) return;
     setSaving(true);
-    setStep('documents');
+    setStep('consent');
     await Promise.all([
       api.saveDraft(useDraftStore.getState().draft).catch(() => {}),
-      syncCrmLead(CRM_STAGE.PENDING_DOCUMENTS),
+      syncCrmLead(CRM_STAGE.PENDING_CONSENT),
     ]);
     setSaving(false);
-    navigate('/apply/documents');
+    navigate('/apply/consent');
   };
 
   const companySourceBadge = (

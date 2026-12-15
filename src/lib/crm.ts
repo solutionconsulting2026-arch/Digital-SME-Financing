@@ -8,26 +8,29 @@ import { calcInstalment } from './finance';
  * completes each step of the digital journey:
  *
  *   1  New Lead                       (Business verification done -> lead created)
- *   2  Document Collection Pending    (Company & director details confirmed)
- *   3  Pending Consent                (Documents step done)
- *   4  Credit Approval in Progress    (Consents accepted and application submitted)
+ *   2  Pending Consent                (Company, directors & financing confirmed)
+ *   3  Document Collection Pending    (All business owners have consented)
+ *   4  Credit Approval in Progress    (Documents uploaded, declaration accepted, submitted)
  *
- * The CRM process advances one status per update call, so syncing to a stage
- * catches up any missed steps in order. Calls are queued so they never overlap.
+ * This is the RHB SME Online Financing order: business owner consent comes before
+ * document upload. The CRM process (ProcessID 10000974) must list its statuses in the
+ * same order, because each update call advances the lead one status. The status name
+ * the CRM returns is stored as `statusName`, so the app always shows the real status.
+ * Syncing to a stage catches up any missed steps in order. Calls are queued so they never overlap.
  * CRM errors are logged and stored on the draft; they never block the customer.
  */
 export const CRM_STAGES = [
   'Not created',
   'New Lead',
-  'Document Collection Pending',
   'Pending Consent',
+  'Document Collection Pending',
   'Credit Approval in Progress',
 ] as const;
 
 export const CRM_STAGE = {
   NEW_LEAD: 1,
-  PENDING_DOCUMENTS: 2,
-  PENDING_CONSENT: 3,
+  PENDING_CONSENT: 2,
+  PENDING_DOCUMENTS: 3,
   CREDIT_APPROVAL: 4,
 } as const;
 
@@ -86,7 +89,21 @@ async function uploadDocument(leadId: string, doc: CrmDocument) {
   return data as { fileId?: number | string };
 }
 
-async function callCrm(body: Record<string, unknown>): Promise<{ leadId: string }> {
+/** The status name in a saveObject result, e.g. Result.StatusCode = [101850, "Pending Consent", 0]. */
+function statusNameOf(result: unknown): string | undefined {
+  const code = (result as { StatusCode?: unknown } | undefined)?.StatusCode;
+  const name = Array.isArray(code) ? code[1] : undefined;
+  return typeof name === 'string' && name.trim() ? name.trim() : undefined;
+}
+
+/** Status to show for a synced lead: what the CRM returned, else the expected stage name. */
+export function crmStatusLabel(sync: CrmLeadSync) {
+  return sync.statusName || CRM_STAGES[sync.stage] || '';
+}
+
+async function callCrm(
+  body: Record<string, unknown>
+): Promise<{ leadId: string; result?: unknown }> {
   const res = await fetch(CRM_ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -122,7 +139,6 @@ export function leadFields() {
   const product = theme.products[draft.productId];
   const amount = num(draft.financing.amount);
   const months = num(draft.financing.tenureMonths);
-  const mykad = contact ? draft.mykadUploads?.[contact.id] : undefined;
   const purpose =
     draft.financing.purpose === 'Other' ? draft.financing.purposeOther || 'Other' : draft.financing.purpose;
   return {
@@ -143,9 +159,28 @@ export function leadFields() {
     employees: draft.company.employees,
     directorName: contact?.name,
     mykadNumber: contact?.nric,
-    ekyc: mykad?.frontFileName && mykad?.backFileName ? 'Completed' : 'Pending',
+    ekyc: allOwnersConsented() ? 'Completed' : 'Pending',
     contactNumber: draft.business.mobile,
   };
+}
+
+/** Directors and shareholders with 25% or more, plus the applicant, must consent. */
+export function consentRequired(
+  director: { id: string; sharePct: number },
+  applicantId?: string
+) {
+  return director.id === applicantId || Number(director.sharePct) >= 25;
+}
+
+export function allOwnersConsented() {
+  const { draft } = useDraftStore.getState();
+  const applicantId = draft.contactDirectorId || draft.directors[0]?.id;
+  return draft.directors
+    .filter((d) => consentRequired(d, applicantId))
+    .every((d) => {
+      const st = draft.directorConsents?.[d.id]?.status;
+      return st === 'CONSENTED' || st === 'MANUAL';
+    });
 }
 
 function currentSync(): CrmLeadSync {
@@ -176,22 +211,30 @@ async function runSync(target: number, documents: CrmDocument[]) {
         lead: { leadName, lastName: leadName, productId: draft.productId },
         fields: leadFields(),
       });
-      sync = { ...sync, leadId, stage: CRM_STAGE.NEW_LEAD, lastError: undefined };
+      sync = { ...sync, leadId, stage: CRM_STAGE.NEW_LEAD, statusName: 'New Lead', lastError: undefined };
       save(sync);
       console.info(`[crm] Lead ${leadId} created at "${CRM_STAGES[sync.stage]}"`);
     }
 
     const advanceTo = async (stage: number) => {
       while (sync.stage < stage) {
-        await callCrm({ action: 'update', leadId: sync.leadId, fields: leadFields() });
-        sync = { ...sync, stage: sync.stage + 1, lastError: undefined };
+        const { result } = await callCrm({ action: 'update', leadId: sync.leadId, fields: leadFields() });
+        const statusName = statusNameOf(result);
+        sync = { ...sync, stage: sync.stage + 1, statusName, lastError: undefined };
         save(sync);
-        console.info(`[crm] Lead ${sync.leadId} moved to "${CRM_STAGES[sync.stage]}"`);
+        const expected = CRM_STAGES[sync.stage];
+        if (statusName && statusName.toLowerCase() !== expected.toLowerCase()) {
+          console.warn(
+            `[crm] Lead ${sync.leadId} is at "${statusName}" in the CRM; the journey expects "${expected}". ` +
+              'Reorder the CRM process statuses to match the journey.'
+          );
+        }
+        console.info(`[crm] Lead ${sync.leadId} moved to "${statusName || expected}"`);
       }
     };
 
     // Attach documents while the lead is in the stage just before `target`
-    // (Documents step: before Pending Consent; Consent step: before Credit Approval).
+    // (MyKad & selfies: before Document Collection Pending; documents: before Credit Approval).
     if (documents.length > 0) {
       await advanceTo(Math.max(CRM_STAGE.NEW_LEAD, target - 1));
       for (const doc of documents) {

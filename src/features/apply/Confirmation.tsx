@@ -4,7 +4,7 @@ import { ArrowRight, Check, CheckCircle2, Copy, Mail, Phone, UserCheck } from 'l
 import { useDraftStore } from '../../store/draftStore';
 import { AppShell } from '../../app/AppShell';
 import { Button } from '../../components/Button';
-import { CRM_STAGES } from '../../lib/crm';
+import { crmStatusLabel } from '../../lib/crm';
 
 export function Confirmation() {
   const { ref = '' } = useParams<{ ref: string }>();
@@ -51,7 +51,7 @@ export function Confirmation() {
               <p className="mt-0.5 text-22 font-bold text-primary tabular-nums">{ref}</p>
               {crm?.leadId && (
                 <p className="mt-1 text-12 text-muted" data-testid="crm-lead">
-                  CRM Lead #{crm.leadId} · {CRM_STAGES[crm.stage]}
+                  CRM Lead #{crm.leadId} · {crmStatusLabel(crm)}
                 </p>
               )}
             </div>

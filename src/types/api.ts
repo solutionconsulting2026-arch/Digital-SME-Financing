@@ -19,6 +19,28 @@ export interface DirectorMyKadUpload {
   frontDataUrl?: string;
   backFileName?: string;
   backDataUrl?: string;
+  selfieFileName?: string;
+  selfieDataUrl?: string;
+}
+
+/**
+ * Business owner consent. Every director/shareholder with 25% or more must consent
+ * (credit check + PDPA) before documents are collected. Directors under 25% are
+ * inactive and need no consent.
+ */
+export type DirectorConsentStatus = 'PENDING' | 'SMS_SENT' | 'CONSENTED' | 'MANUAL';
+
+export interface DirectorConsent {
+  directorId: string;
+  status: DirectorConsentStatus;
+  mobile?: string;
+  /** 16-digit reference ID sent by SMS to non-applicant directors. */
+  referenceId?: string;
+  sentAt?: string;
+  consentedAt?: string;
+  method?: 'IN_APP' | 'SMS_LINK' | 'MANUAL';
+  faceMatchAttempts?: number;
+  faceMatchScore?: number;
 }
 
 export interface CompanyProfile {
@@ -101,7 +123,14 @@ export interface DraftApplication {
     pdpa: boolean;
     declaration: boolean;
     marketing: boolean;
+    /** Product Disclosure Sheet read. */
+    pds?: boolean;
+    /** Terms & Conditions read. */
+    tnc?: boolean;
   };
+  directorConsents?: Record<string, DirectorConsent>;
+  /** e-Invoice readiness (LHDN). */
+  einvoice?: { registered?: 'YES' | 'NO'; tin?: string };
   documents?: UploadedDraftDocument[];
   deferDocuments?: boolean;
   mykadUploads?: Record<string, DirectorMyKadUpload>;
@@ -110,8 +139,8 @@ export interface DraftApplication {
   crm?: CrmLeadSync;
 }
 
-/** CRMNEXT lead sync state. stage: 0 none, 1 New Lead, 2 Document Collection Pending,
- * 3 Pending Consent, 4 Credit Approval in Progress. */
+/** CRMNEXT lead sync state. stage: 0 none, 1 New Lead, 2 Pending Consent,
+ * 3 Document Collection Pending, 4 Credit Approval in Progress. */
 export interface CrmLeadSync {
   brn: string;
   leadId?: string;
@@ -120,6 +149,8 @@ export interface CrmLeadSync {
   updatedAt?: string;
   /** Keys of documents already uploaded to the lead (prevents duplicates on retry). */
   uploadedDocs?: string[];
+  /** Status name the CRM itself returned on the last update. */
+  statusName?: string;
 }
 
 export type CrmStage =

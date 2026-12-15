@@ -66,7 +66,55 @@ test.describe('RHB SME Financing Happy Path', () => {
     await page.getByLabel(/i confirm these details are correct/i).check();
     await page.getByRole('button', { name: /continue/i }).click();
 
-    // Step 3: Document upload (upload PDFs directly via file inputs)
+    // Step 3: Business owner consent (before documents, as in the RHB journey)
+    await expect(page).toHaveURL(/\/apply\/consent/);
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64'
+    );
+    const identity = async (scope: ReturnType<typeof page.getByTestId>, name: string) => {
+      for (const label of ['MyKad front', 'MyKad back', 'Selfie (liveness)']) {
+        await scope.getByLabel(`${label} for ${name}`).setInputFiles({ name: 'id.png', mimeType: 'image/png', buffer: png });
+      }
+    };
+
+    // Applicant (60%): MyKad + selfie + last 4 NRIC + consent + face match
+    const applicant = page.getByTestId('director-consent-dir-1');
+    await identity(applicant, 'Siti Binti Kassim');
+    await applicant.getByLabel(/last 4 digits of your mykad/i).fill('5482');
+    await applicant.getByLabel(/credit checks/i).check();
+    await applicant.getByLabel(/privacy notice/i).check();
+    await applicant.getByTestId('verify-consent-dir-1').click();
+    await expect(applicant.getByText(/verified in this application/i)).toBeVisible({ timeout: 5000 });
+
+    // Director with 30%: SMS with reference ID, then OTP + MyKad + selfie on this device
+    const owner = page.getByTestId('director-consent-dir-2');
+    await owner.getByLabel(/director's mobile number/i).fill('0129876543');
+    await owner.getByTestId('send-sms-dir-2').click();
+    const ref = (await owner.getByTestId('ref-dir-2').innerText()).replace(/\s/g, '');
+    expect(ref).toMatch(/^\d{16}$/);
+    await owner.getByTestId('on-device-dir-2').click();
+    await owner.getByLabel('Mobile number', { exact: true }).fill('0129876543');
+    await owner.getByLabel(/16-digit reference id/i).fill(ref);
+    await owner.getByLabel(/last 4 digits of mykad/i).fill('5103');
+    await owner.getByRole('button', { name: /request otp/i }).click();
+    const otp = ((await owner.getByTestId('demo-otp-dir-2').innerText()).match(/\d{6}/) || [''])[0];
+    for (let i = 0; i < 6; i++) await owner.getByLabel(`OTP digit ${i + 1}`).fill(otp[i]);
+    await identity(owner, 'Lim Wei Jian');
+    await owner.getByLabel(/credit checks/i).check();
+    await owner.getByLabel(/privacy notice/i).check();
+    await owner.getByTestId('verify-consent-dir-2').click();
+    await expect(owner.getByText(/consented through sms link/i)).toBeVisible({ timeout: 5000 });
+
+    // Director with 10% is inactive: no consent needed
+    await expect(page.getByTestId('director-consent-dir-3').getByText(/not required/i)).toBeVisible();
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/step3-consent-1440.png`, fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/step3-consent-390.png`, fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole('button', { name: /continue to documents/i }).last().click();
+
+    // Step 4: Documents, e-Invoice/TIN, declaration & submit
     await expect(page).toHaveURL(/\/apply\/documents/);
     await page.locator('#upload-bank-statements').setInputFiles({
       name: 'RHB_Bank_Statements_Jun_Nov_2026.pdf',
@@ -78,33 +126,16 @@ test.describe('RHB SME Financing Happy Path', () => {
       mimeType: 'application/pdf',
       buffer: Buffer.from('%PDF-1.4\n%Sample SSM profile\n'),
     });
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/step3-documents-1440.png`, fullPage: true });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/step3-documents-390.png`, fullPage: true });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.getByRole('button', { name: /continue/i }).click();
-
-    // Step 4: Consent, individual MyKad upload & submit
-    await expect(page).toHaveURL(/\/apply\/consent/);
-    await page.getByLabel('MyKad front for Siti Binti Kassim').setInputFiles({
-      name: 'siti_mykad_front.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
-    });
-    await page.getByLabel('MyKad back for Siti Binti Kassim').setInputFiles({
-      name: 'siti_mykad_back.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
-    });
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/step4-consent-1440.png`, fullPage: true });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/step4-consent-390.png`, fullPage: true });
-    await page.setViewportSize({ width: 1440, height: 900 });
-
-    await page.getByLabel(/credit checks/i).check();
-    await page.getByLabel(/privacy notice/i).check();
+    await page.getByLabel('Yes', { exact: true }).check();
+    await page.getByLabel(/tax identification number/i).fill('C2517451009');
     await page.getByLabel(/declaration of truth/i).check();
-    await page.getByRole('button', { name: /submit application/i }).click();
+    await page.getByLabel(/product disclosure sheet/i).check();
+    await page.getByLabel(/terms & conditions/i).check();
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/step4-documents-1440.png`, fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/step4-documents-390.png`, fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole('button', { name: /submit application/i }).last().click();
 
     // Confirmation
     await expect(page).toHaveURL(/\/apply\/done\/APP-2026-/, { timeout: 10000 });
