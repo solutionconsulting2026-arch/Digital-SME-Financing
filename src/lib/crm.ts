@@ -143,9 +143,15 @@ export function leadFields() {
   const months = num(draft.financing.tenureMonths);
   const purpose =
     draft.financing.purpose === 'Other' ? draft.financing.purposeOther || 'Other' : draft.financing.purpose;
+  // Purpose, the customer's own words and the AI advisor's pick, in one CRM field (max 200 chars).
+  const requirement = (draft.financing.requirement || '').trim();
+  const aiNote = draft.financing.aiConfidence
+    ? ` [AI: ${product?.defaultName} ${draft.financing.aiConfidence}%]`
+    : '';
+  const purposeText = (requirement ? `${purpose}: ${requirement}` : purpose).slice(0, 200 - aiNote.length) + aiNote;
   return {
     brn: draft.business.brn,
-    financingPurpose: purpose,
+    financingPurpose: purposeText,
     tenureYears: months ? Math.round((months / 12) * 100) / 100 : undefined,
     amount,
     estimatedInstalment:

@@ -22,7 +22,7 @@ const resources = {
       },
       landing: {
         heroTitle: 'Financing for your business, decided in days',
-        heroSubtitle: 'Apply digitally in 4 simple steps with SSM & CTOS pre-fill. Takes about 5 minutes.',
+        heroSubtitle: 'Apply digitally in 3 simple steps with SSM & CTOS pre-fill and an AI product recommendation. Takes about 5 minutes.',
         startCta: 'Start application',
         resumeCta: 'Resume application',
         trackCta: 'Track an application',
@@ -63,7 +63,7 @@ const resources = {
       },
       landing: {
         heroTitle: 'Pembiayaan untuk perniagaan anda, keputusan dalam beberapa hari',
-        heroSubtitle: 'Mohon secara digital dalam 4 langkah mudah dengan pra-isian SSM & CTOS. Mengambil masa kira-kira 5 minit.',
+        heroSubtitle: 'Mohon secara digital dalam 3 langkah mudah dengan pra-isian SSM & CTOS dan cadangan produk AI. Mengambil masa kira-kira 5 minit.',
         startCta: 'Mula permohonan',
         resumeCta: 'Sambung permohonan',
         trackCta: 'Jejak permohonan',
@@ -104,7 +104,7 @@ const resources = {
       },
       landing: {
         heroTitle: '为您的企业提供融资，数日内即可获批',
-        heroSubtitle: '通过 SSM 和 CTOS 自动预填，仅需 4 个简单步骤即可完成申请，全程约 5 分钟。',
+        heroSubtitle: '通过 SSM 和 CTOS 自动预填，仅需 3 个简单步骤并获得 AI 产品推荐，全程约 5 分钟。',
         startCta: '开始申请',
         resumeCta: '继续未完成的申请',
         trackCta: '查询申请进度',
