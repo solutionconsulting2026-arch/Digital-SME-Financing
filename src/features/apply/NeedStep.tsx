@@ -14,7 +14,7 @@ const PURPOSES = ['Working capital', 'Purchase of equipment', 'Business expansio
 
 /**
  * Step 3: the customer says how much, for how long and what for. The AI advisor
- * recommends the facility on the same screen; there is no product picker.
+ * ranks the facilities on the same screen and the applicant selects one.
  */
 export function NeedStep() {
   const navigate = useNavigate();
@@ -41,7 +41,7 @@ export function NeedStep() {
 
   const continueButton = (fullWidth?: boolean) => (
     <Button size="lg" fullWidth={fullWidth} loading={saving} disabled={!canContinue} onClick={handleContinue}>
-      Continue with this facility
+      Continue with selected facility
       <ArrowRight className="h-4 w-4" aria-hidden="true" />
     </Button>
   );
@@ -55,7 +55,7 @@ export function NeedStep() {
             What do you need?
           </h1>
           <p className="mt-1 text-16 text-muted">
-            Tell us the amount and what it is for. We recommend the right facility, so you never have to choose one.
+            Tell us the amount and what it is for. Our AI ranks the facilities that fit; pick the one you want.
           </p>
         </div>
 
@@ -125,6 +125,8 @@ export function NeedStep() {
               thinking={thinking}
               amount={draft.financing.amount}
               tenureMonths={draft.financing.tenureMonths}
+              selectedId={draft.productId}
+              onSelect={(id) => updateFinancing({ chosenProductId: id === rec.productId ? undefined : id })}
             />
           </div>
         </div>

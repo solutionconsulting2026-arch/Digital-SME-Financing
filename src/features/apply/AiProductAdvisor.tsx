@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Lightbulb, Sparkles } from 'lucide-react';
-import { theme } from '../../theme';
+import { CheckCircle2, Sparkles } from 'lucide-react';
+import { theme, type ProductId } from '../../theme';
 import { formatRMDecimal } from '../../lib/format';
 import { calcInstalment } from '../../lib/finance';
 import { useDraftStore } from '../../store/draftStore';
-import { REQUIREMENT_EXAMPLES, recommendProduct, type Recommendation } from '../../lib/productAdvisor';
+import { REQUIREMENT_EXAMPLES, recommendProduct, snapTenure, type Recommendation } from '../../lib/productAdvisor';
 import { inputBaseClass } from '../../components/Field';
 
 export const MIN_REQUIREMENT = 8;
 
 /**
- * Runs the AI advisor on the draft and saves its pick. The customer never picks a
- * product: the recommendation is what goes to the CRM lead.
+ * Runs the AI advisor on the draft. The best match is preselected; the applicant
+ * can choose another of the ranked facilities. Their choice is what is applied for,
+ * and the CRM lead also records the AI's best match.
  */
 export function useAiRecommendation() {
   const draft = useDraftStore((s) => s.draft);
@@ -52,13 +53,17 @@ export function useAiRecommendation() {
       if (draft.financing.aiConfidence && !thinking) updateFinancing({ aiConfidence: undefined });
       return;
     }
-    if (draft.productId !== rec.productId || draft.concept !== rec.concept) setProductAndConcept(rec.productId, rec.concept);
-    const patch: Record<string, number> = {};
-    if (draft.financing.aiConfidence !== rec.confidence) patch.aiConfidence = rec.confidence;
-    if (draft.financing.tenureMonths !== rec.suggestedTenureMonths) patch.tenureMonths = rec.suggestedTenureMonths;
+    const chosen = draft.financing.chosenProductId;
+    const selected = rec.ranked.find((o) => o.productId === chosen) ?? rec.ranked[0];
+    if (draft.productId !== selected.productId || draft.concept !== rec.concept) setProductAndConcept(selected.productId, rec.concept);
+    const patch: Record<string, unknown> = {};
+    if (draft.financing.aiConfidence !== selected.matchPct) patch.aiConfidence = selected.matchPct;
+    if (draft.financing.aiBestProductId !== rec.productId) patch.aiBestProductId = rec.productId;
+    const tenure = selected.productId === rec.productId ? rec.suggestedTenureMonths : snapTenure(selected.productId, draft.financing.tenureMonths);
+    if (draft.financing.tenureMonths !== tenure) patch.tenureMonths = tenure;
     if (Object.keys(patch).length) updateFinancing(patch);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasInput, rec, thinking]);
+  }, [hasInput, rec, thinking, draft.financing.chosenProductId]);
 
   return { rec, hasInput, thinking, ready: hasInput && !thinking };
 }
@@ -78,7 +83,7 @@ export function RequirementField() {
         rows={4}
         maxLength={400}
         value={requirement}
-        onChange={(e) => updateFinancing({ requirement: e.target.value })}
+        onChange={(e) => updateFinancing({ requirement: e.target.value, chosenProductId: undefined })}
         placeholder="e.g. We won a 6-month supply contract and need to buy raw materials before the customer pays"
         className={`${inputBaseClass} mt-2 min-h-[110px] py-2.5`}
       />
@@ -88,7 +93,7 @@ export function RequirementField() {
           <button
             key={ex}
             type="button"
-            onClick={() => updateFinancing({ requirement: ex })}
+            onClick={() => updateFinancing({ requirement: ex, chosenProductId: undefined })}
             className="rounded-full border border-line bg-bg px-3 py-1.5 text-left text-12 text-ink hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {ex}
@@ -99,23 +104,27 @@ export function RequirementField() {
   );
 }
 
-/** The recommendation, given a screen's worth of room. */
+/** The AI's ranked facilities; the best match is preselected and the applicant chooses one. */
 export function RecommendationPanel({
   rec,
   hasInput,
   thinking,
   amount,
   tenureMonths,
+  selectedId,
+  onSelect,
 }: {
   rec: Recommendation;
   hasInput: boolean;
   thinking: boolean;
   amount: number;
   tenureMonths: number;
+  selectedId: ProductId;
+  onSelect: (id: ProductId) => void;
 }) {
-  const product = theme.products[rec.productId];
-  const name = rec.concept === 'ISLAMIC' ? product.islamicName : product.defaultName;
-  const instalment = calcInstalment(amount, product.ratePct, tenureMonths);
+  const nameOf = (id: ProductId) =>
+    rec.concept === 'ISLAMIC' ? theme.products[id].islamicName : theme.products[id].defaultName;
+  const selected = rec.ranked.find((o) => o.productId === selectedId) ?? rec.ranked[0];
 
   return (
     <section
@@ -125,52 +134,35 @@ export function RecommendationPanel({
     >
       <div className="flex items-center justify-between gap-2 bg-primary px-5 py-3 text-white">
         <span className="inline-flex items-center gap-1.5 text-12 font-semibold uppercase tracking-wide">
-          <Sparkles className="h-4 w-4" aria-hidden="true" /> AI recommendation
+          <Sparkles className="h-4 w-4" aria-hidden="true" /> AI recommendations
         </span>
         {hasInput && !thinking && (
           <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-12 font-semibold tabular-nums">
-            {rec.confidence}% match
+            {selected.matchPct}% match
           </span>
         )}
       </div>
 
-      <div className="p-5 sm:p-6">
+      <div className="p-4 sm:p-5">
         {!hasInput ? (
           <div className="py-6 text-center">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
               <Sparkles className="h-6 w-6" aria-hidden="true" />
             </span>
-            <p className="mt-3 text-16 font-semibold text-ink">Your facility appears here</p>
+            <p className="mt-3 text-16 font-semibold text-ink">Your best-fit facilities appear here</p>
             <p className="mt-1 text-14 text-muted">
-              Describe your need and our AI matches it with your SSM sector and CTOS profile.
+              Describe your need and our AI ranks our facilities against it, your SSM sector and CTOS profile.
             </p>
           </div>
         ) : thinking ? (
           <div className="space-y-3 py-4" aria-label="Analysing your need">
             <p className="text-14 text-muted">Reading your need, SSM sector and CTOS profile…</p>
-            <div className="h-6 w-3/4 animate-pulse rounded bg-primary/10" />
-            <div className="h-3 w-full animate-pulse rounded bg-primary/10" />
-            <div className="h-3 w-5/6 animate-pulse rounded bg-primary/10" />
+            {[0, 1, 2].map((k) => (
+              <div key={k} className="h-16 w-full animate-pulse rounded-xl bg-primary/10" />
+            ))}
           </div>
         ) : (
-          <div className="space-y-4">
-            <div>
-              <p className="text-12 text-muted">Recommended for you</p>
-              <p className="mt-0.5 text-22 font-bold text-ink" data-testid="ai-product-name">{name}</p>
-              <p className="mt-1 text-14 text-muted">{product.summary}</p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 rounded-xl bg-bg p-3.5">
-              <div>
-                <p className="text-12 text-muted">Indicative rate</p>
-                <p className="text-16 font-bold text-primary tabular-nums">from {product.ratePct}% p.a.</p>
-              </div>
-              <div>
-                <p className="text-12 text-muted">Est. monthly</p>
-                <p className="text-16 font-bold text-ink tabular-nums">{formatRMDecimal(instalment)}</p>
-              </div>
-            </div>
-
+          <div className="space-y-3">
             {rec.signals.length > 0 && (
               <div>
                 <p className="text-12 font-medium text-muted">What we picked up</p>
@@ -189,21 +181,73 @@ export function RecommendationPanel({
               </div>
             )}
 
-            <ul className="space-y-2 text-14 text-ink">
-              {rec.reasons.map((r) => (
-                <li key={r} className="flex gap-2">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-                  <span>{r}</span>
-                </li>
-              ))}
-            </ul>
-
-            {rec.alternative && (
-              <p className="flex gap-2 rounded-lg border border-line bg-bg p-3 text-12 text-muted">
-                <Lightbulb className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-                {rec.alternative.why}
-              </p>
-            )}
+            <div role="radiogroup" aria-label="Recommended facilities" className="space-y-2.5">
+              {rec.ranked.map((o, i) => {
+                const product = theme.products[o.productId];
+                const isSel = o.productId === selected.productId;
+                const months = isSel ? tenureMonths : snapTenure(o.productId, tenureMonths);
+                const instalment = calcInstalment(amount, product.ratePct, months);
+                return (
+                  <button
+                    key={o.productId}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSel}
+                    onClick={() => onSelect(o.productId)}
+                    data-testid={`ai-option-${o.productId}`}
+                    className={`w-full rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                      isSel ? 'border-primary bg-primary-soft/40 ring-1 ring-primary' : 'border-line bg-surface hover:border-primary/50'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                          isSel ? 'border-primary' : 'border-line'
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {isSel && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          {i === 0 && (
+                            <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">
+                              Best match
+                            </span>
+                          )}
+                          <span className="text-12 font-semibold tabular-nums text-primary">{o.matchPct}% match</span>
+                        </span>
+                        <span
+                          className="mt-1 block text-16 font-bold text-ink"
+                          {...(isSel ? { 'data-testid': 'ai-product-name' } : {})}
+                        >
+                          {nameOf(o.productId)}
+                        </span>
+                        <span className="mt-0.5 block text-12 text-muted">{o.fit}</span>
+                        <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-12">
+                          <span className="text-muted">
+                            from <span className="font-semibold text-ink tabular-nums">{product.ratePct}% p.a.</span>
+                          </span>
+                          <span className="text-muted">
+                            est. <span className="font-semibold text-ink tabular-nums">{formatRMDecimal(instalment)}</span>/month
+                          </span>
+                        </span>
+                      </span>
+                    </div>
+                    {isSel && i === 0 && rec.reasons.length > 0 && (
+                      <ul className="mt-3 space-y-1.5 border-t border-primary/15 pt-3 text-12 text-ink">
+                        {rec.reasons.map((r) => (
+                          <li key={r} className="flex gap-2">
+                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
+                            <span>{r}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
             <p className="text-12 text-muted">
               Indicative only. Your Relationship Manager confirms the facility after credit assessment.
             </p>

@@ -120,8 +120,12 @@ export interface DraftApplication {
     purposeOther?: string;
     /** The customer's own description of the need, read by the AI product advisor. */
     requirement?: string;
-    /** Product chosen by the AI advisor, with its confidence (%). */
+    /** AI match (%) of the facility the applicant has selected. */
     aiConfidence?: number;
+    /** The AI advisor's best match. */
+    aiBestProductId?: ProductId;
+    /** Facility the applicant picked from the AI's ranked options, when not the best match. */
+    chosenProductId?: ProductId;
   };
   consents: {
     credit: boolean;

@@ -182,7 +182,7 @@ export function AppShell({
                 {hasRecommendation ? (
                   <>
                     <div>
-                      <p className="text-12 text-muted">AI-recommended facility</p>
+                      <p className="text-12 text-muted">Selected facility</p>
                       <p className="mt-0.5 text-14 font-semibold text-ink">{productTitle}</p>
                     </div>
 
