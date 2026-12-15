@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Bell, Building2, Globe, Mail, Phone, ShieldCheck } from 'lucide-react';
+import { Bell, Building2, Globe, Mail, Phone, ShieldCheck, Sparkles } from 'lucide-react';
 import { theme } from '../theme';
 import { calcInstalment } from '../lib/finance';
 import { formatDisplayDateTime, formatRM, formatRMDecimal } from '../lib/format';
@@ -52,6 +52,9 @@ export function AppShell({
   ];
 
   const selectedProduct = theme.products[draft.productId];
+  // A facility is shown only after the AI advisor has read the customer's need.
+  const hasRecommendation =
+    !!draft.financing.aiConfidence && (draft.financing.requirement || '').trim().length >= 8;
   const productTitle = selectedProduct.defaultName;
   const instalment = calcInstalment(
     draft.financing.amount,
@@ -176,33 +179,47 @@ export function AppShell({
                   <h2 className="text-14 font-semibold text-ink">Financing summary</h2>
                 </div>
 
-                <div>
-                  <p className="text-12 text-muted">AI-recommended facility</p>
-                  <p className="mt-0.5 text-14 font-semibold text-ink">{productTitle}</p>
-                </div>
+                {hasRecommendation ? (
+                  <>
+                    <div>
+                      <p className="text-12 text-muted">AI-recommended facility</p>
+                      <p className="mt-0.5 text-14 font-semibold text-ink">{productTitle}</p>
+                    </div>
 
-                <div className="grid grid-cols-2 gap-3 rounded-xl bg-bg p-3.5">
-                  <div>
-                    <p className="text-12 text-muted">Amount</p>
-                    <p className="mt-0.5 text-16 font-bold text-ink tabular-nums">
-                      {formatRM(draft.financing.amount)}
-                    </p>
+                    <div className="grid grid-cols-2 gap-3 rounded-xl bg-bg p-3.5">
+                      <div>
+                        <p className="text-12 text-muted">Amount</p>
+                        <p className="mt-0.5 text-16 font-bold text-ink tabular-nums">
+                          {formatRM(draft.financing.amount)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-12 text-muted">Tenure</p>
+                        <p className="mt-0.5 text-16 font-semibold text-ink tabular-nums">
+                          {draft.financing.tenureMonths} months
+                        </p>
+                      </div>
+                      <div className="col-span-2 border-t border-line pt-2.5 flex items-baseline justify-between gap-2">
+                        <span className="text-12 text-muted">
+                          Est. monthly instalment ({selectedProduct.ratePct}% {rateLabel.toLowerCase()})
+                        </span>
+                        <span className="text-16 font-bold text-primary tabular-nums">
+                          {formatRMDecimal(instalment)}
+                        </span>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div data-testid="summary-no-recommendation" className="flex gap-3 rounded-xl border border-dashed border-primary/30 bg-primary-soft/30 p-3.5">
+                    <Sparkles className="h-4 w-4 shrink-0 text-primary mt-0.5" aria-hidden="true" />
+                    <div>
+                      <p className="text-14 font-semibold text-ink">Facility: recommended at step 3</p>
+                      <p className="mt-0.5 text-12 text-muted">
+                        Our AI recommends a facility once you tell us what you need, the amount and tenure.
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-12 text-muted">Tenure</p>
-                    <p className="mt-0.5 text-16 font-semibold text-ink tabular-nums">
-                      {draft.financing.tenureMonths} months
-                    </p>
-                  </div>
-                  <div className="col-span-2 border-t border-line pt-2.5 flex items-baseline justify-between gap-2">
-                    <span className="text-12 text-muted">
-                      Est. monthly instalment ({selectedProduct.ratePct}% {rateLabel.toLowerCase()})
-                    </span>
-                    <span className="text-16 font-bold text-primary tabular-nums">
-                      {formatRMDecimal(instalment)}
-                    </span>
-                  </div>
-                </div>
+                )}
 
                 {draft.company.name && (
                   <div className="border-t border-line pt-3.5 space-y-1.5">

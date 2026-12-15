@@ -63,6 +63,8 @@ test.describe('RHB SME Financing Happy Path', () => {
     await page.screenshot({ path: `${SCREENSHOT_DIR}/step2-details-390.png`, fullPage: true });
     await page.setViewportSize({ width: 1440, height: 900 });
 
+    // The summary rail shows no facility before the customer has described the need
+    await expect(page.getByTestId('summary-no-recommendation')).toBeVisible();
     await page.getByLabel(/i confirm these details are correct/i).check();
 
     await page.getByRole('button', { name: /^continue/i }).click();
