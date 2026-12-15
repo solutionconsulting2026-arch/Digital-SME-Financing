@@ -53,7 +53,7 @@ export function ProductStep() {
             {[
               { num: '1', title: 'Verify your business', desc: 'BRN and OTP, SSM and CTOS check' },
               { num: '2', title: 'Company & owners', desc: 'Confirm pre-filled directors and shares' },
-              { num: '3', title: 'Your need', desc: 'AI recommends the right facility' },
+              { num: '3', title: 'Your need', desc: 'AI ranks the facilities, you pick one' },
               { num: '4', title: 'Submit to your RM', desc: 'Reference number in minutes' },
             ].map((item) => (
               <li
@@ -80,17 +80,17 @@ export function ProductStep() {
               AI product advisor
             </span>
             <h2 id="ai-heading" className="mt-2 text-22 font-semibold text-ink">
-              No need to choose a product
+              Not sure which product? AI ranks them for you
             </h2>
             <p className="mt-1.5 text-14 text-muted">
               Tell us what the money is for, in your own words. Our AI reads it with your SSM and CTOS
-              profile and recommends the facility that fits: term loan, revolving working capital line or
-              BNM-funded financing for automation and green investment.
+              profile and ranks the facilities that fit, best match first: term loan, revolving working capital
+              line or BNM-funded financing for automation and green investment. You choose one.
             </p>
             <div className="mt-4 rounded-xl border border-line bg-surface p-3.5 text-14">
               <p className="text-12 text-muted">You write</p>
               <p className="mt-0.5 text-ink">“Install a CNC machine and solar panels at our factory”</p>
-              <p className="mt-2.5 text-12 text-muted">We recommend</p>
+              <p className="mt-2.5 text-12 text-muted">Best match</p>
               <p className="mt-0.5 font-semibold text-ink">
                 Term Loan – BNM Fund <span className="font-normal text-primary">· from 4.0% p.a.</span>
               </p>

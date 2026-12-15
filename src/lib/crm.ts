@@ -145,8 +145,11 @@ export function leadFields() {
     draft.financing.purpose === 'Other' ? draft.financing.purposeOther || 'Other' : draft.financing.purpose;
   // Purpose, the customer's own words and the AI advisor's pick, in one CRM field (max 200 chars).
   const requirement = (draft.financing.requirement || '').trim();
+  const best = draft.financing.aiBestProductId;
   const aiNote = draft.financing.aiConfidence
-    ? ` [AI: ${product?.defaultName} ${draft.financing.aiConfidence}%]`
+    ? best && best !== draft.productId
+      ? ` [Chosen: ${product?.defaultName} ${draft.financing.aiConfidence}%; AI best: ${theme.products[best]?.defaultName}]`
+      : ` [AI best match chosen: ${product?.defaultName} ${draft.financing.aiConfidence}%]`
     : '';
   const purposeText = (requirement ? `${purpose}: ${requirement}` : purpose).slice(0, 200 - aiNote.length) + aiNote;
   return {

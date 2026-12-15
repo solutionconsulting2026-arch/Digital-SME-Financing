@@ -4,8 +4,9 @@ import { theme, type FinancingConcept, type ProductId } from '../theme';
  * AI product advisor.
  *
  * Reads the customer's own words about what they need, the purpose, amount and
- * tenure, and the SSM/CTOS profile already fetched, and recommends one facility.
- * The customer does not pick a product: the recommendation is what goes to the CRM.
+ * tenure, and the SSM/CTOS profile already fetched, and ranks the facilities by
+ * fit. The applicant sees the ranked options with the best match preselected and
+ * chooses one; the choice and the AI's best match both go to the CRM.
  *
  * Runs in the browser with no external call so the demo always answers. The
  * signals and weights below can be replaced by a model call behind the same shape.
@@ -26,6 +27,13 @@ export interface AdvisorSignal {
   product: ProductId;
 }
 
+/** One facility in the AI's ranking, with how well it fits the need. */
+export interface RankedOption {
+  productId: ProductId;
+  matchPct: number;
+  fit: string;
+}
+
 export interface Recommendation {
   productId: ProductId;
   concept: FinancingConcept;
@@ -34,6 +42,20 @@ export interface Recommendation {
   signals: AdvisorSignal[];
   alternative?: { productId: ProductId; why: string };
   suggestedTenureMonths: number;
+  /** All facilities, best match first. */
+  ranked: RankedOption[];
+}
+
+const FIT: Record<ProductId, string> = {
+  WC_LINE: 'Revolving limit for stock, receivables and seasonal cashflow. Pay interest only on what you draw.',
+  TL_BNM: 'Lowest rate, for automation, digitalisation and green investment under the BNM fund.',
+  TL_ONLINE: 'Fixed monthly instalments for expansion, renovation, vehicles or refinancing.',
+};
+
+/** Nearest tenure the product offers. */
+export function snapTenure(productId: ProductId, months: number) {
+  const tenures = theme.products[productId].tenures as readonly number[];
+  return tenures.includes(months) ? months : tenures.reduce((a, b) => (Math.abs(b - months) < Math.abs(a - months) ? b : a));
 }
 
 const LEXICON: { product: ProductId; label: string; re: RegExp; weight: number }[] = [
@@ -127,10 +149,13 @@ export function recommendProduct(input: AdvisorInput): Recommendation {
         }
       : undefined;
 
-  const tenures = product.tenures as readonly number[];
-  const suggestedTenureMonths = tenures.includes(input.tenureMonths)
-    ? input.tenureMonths
-    : tenures.reduce((a, b) => (Math.abs(b - input.tenureMonths) < Math.abs(a - input.tenureMonths) ? b : a));
+  const suggestedTenureMonths = snapTenure(best, input.tenureMonths);
+
+  const options: RankedOption[] = ranked.map((id, i) => ({
+    productId: id,
+    matchPct: i === 0 ? confidence : Math.max(35, Math.min(confidence - 4 * i, Math.round(confidence - (score[best] - score[id]) * 7 - 4 * i))),
+    fit: FIT[id],
+  }));
 
   return {
     productId: best,
@@ -140,6 +165,7 @@ export function recommendProduct(input: AdvisorInput): Recommendation {
     signals,
     alternative,
     suggestedTenureMonths,
+    ranked: options,
   };
 }
 
