@@ -65,11 +65,9 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
       const target =
         draft.step === 'details'
           ? '/apply/details'
-          : draft.step === 'documents'
-            ? '/apply/documents'
-            : draft.step === 'consent'
-              ? '/apply/consent'
-              : '/apply/business';
+          : draft.step === 'review'
+            ? '/apply/review'
+            : '/apply/business';
       navigate(target);
     } catch (err) {
       setError(

@@ -177,3 +177,24 @@ interface TrackedApplication {
 - `POST /api/applications/:ref/aip/decline` — `{ reason, comment }` -> `TrackedApplication`
 - `POST /api/applications/:ref/aip/change` — `{ amount, tenure, comment }` -> `TrackedApplication`
 - `POST /api/applications/:ref/site-visit/confirm` — `{ slot, action?: "CONFIRM" | "RESCHEDULE" }` -> `TrackedApplication`
+
+### 6. Links sent from the CRM (consent and documents)
+
+After submission (`POST /applications`, stage `PENDING_CONSENT`), the RM sends links from the CRM.
+The link apps live in separate repositories (Digital-SME-Consent, Digital-SME-Documents) and call these endpoints.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| `POST` | `/applications/{ref}/crm` | `CrmLeadSync` (`leadId`, `stage`, `statusName`, `uploadedDocs`) | Stores the CRMNEXT lead state on the application, so links can advance the lead from any device. |
+| `POST` | `/applications/{ref}/consent/{directorId}` | `{ referenceId, faceMatchScore }` | Records the director's consent (`CONSENTED`, `SMS_LINK`). When every owner (applicant, or 25% or more) has consented, the consent task is `DONE`. `409 LINK_NOT_SENT` if no link was sent; `400 REFERENCE_MISMATCH`. Returns `TrackedApplication`. |
+| `POST` | `/applications/{ref}/documents` | multipart: `file`, `taskId`, `bank?`, `fromMonth?`, `toMonth?` | Uploads one document against the document task. |
+| `POST` | `/applications/{ref}/documents/submit` | `{ taskId, einvoice: { registered, tin } }` | Closes the document task; stage `APPLICATION_RECEIVED`. Returns `TrackedApplication`. |
+
+CRM actions (RM):
+
+| Task type | Effect |
+|---|---|
+| `DIRECTOR_CONSENT` | For each owner without consent: `consent = { status: 'SMS_SENT', mobile, referenceId (16 digits), sentAt }`; SMS link `/consent/{ref}/{directorId}`, valid 5 days. A resend replaces the open request. |
+| `DOCUMENT_UPLOAD` | Refused with `409 CONSENT_PENDING` until every owner has consented. Sends `/documents/{ref}` to the applicant (OTP to the applicant mobile on file); stage `PENDING_DOCUMENTS`. |
+
+`TrackedDirector` gains `role`, `sharePct`, `isApplicant`, `consentRequired` and `consent` (`DirectorConsent`); `TrackedApplication` gains `applicantMobile`, `einvoice` and `crm`.

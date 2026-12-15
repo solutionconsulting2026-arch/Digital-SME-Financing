@@ -33,8 +33,7 @@ const resources = {
       steps: {
         business: 'Business verification',
         details: 'Details & financing',
-        documents: 'Documents & submit',
-        consent: 'Business owner consent',
+        review: 'Review & submit',
         compactLabel: 'Step {{current}} of {{total}}',
       },
       tracker: {
@@ -75,8 +74,7 @@ const resources = {
       steps: {
         business: 'Pengesahan perniagaan',
         details: 'Butiran & pembiayaan',
-        documents: 'Dokumen & hantar',
-        consent: 'Persetujuan pemilik perniagaan',
+        review: 'Semak & hantar',
         compactLabel: 'Langkah {{current}} daripada {{total}}',
       },
       tracker: {
@@ -117,8 +115,7 @@ const resources = {
       steps: {
         business: '企业验证',
         details: '企业详情与融资金额',
-        documents: '上传文件并提交',
-        consent: '企业主授权',
+        review: '检查并提交',
         compactLabel: '第 {{current}} 步，共 {{total}} 步',
       },
       tracker: {

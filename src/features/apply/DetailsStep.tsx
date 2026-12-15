@@ -1,4 +1,3 @@
-import { CRM_STAGE, syncCrmLead } from '../../lib/crm';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -117,13 +116,10 @@ export function DetailsStep() {
   const handleContinue = async () => {
     if (!canContinue) return;
     setSaving(true);
-    setStep('consent');
-    await Promise.all([
-      api.saveDraft(useDraftStore.getState().draft).catch(() => {}),
-      syncCrmLead(CRM_STAGE.PENDING_CONSENT),
-    ]);
+    setStep('review');
+    await api.saveDraft(useDraftStore.getState().draft).catch(() => {});
     setSaving(false);
-    navigate('/apply/consent');
+    navigate('/apply/review');
   };
 
   const companySourceBadge = (

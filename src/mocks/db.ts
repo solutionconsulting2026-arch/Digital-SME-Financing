@@ -49,7 +49,12 @@ function getInitialDb(): MockDatabaseState {
 
 let dbState: MockDatabaseState = getInitialDb();
 
+/**
+ * The consent and document link apps (separate repos, same domain) write to the same
+ * storage key, so every request re-reads it to pick up their changes.
+ */
 export function getDb(): MockDatabaseState {
+  dbState = getInitialDb();
   return dbState;
 }
 

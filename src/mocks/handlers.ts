@@ -4,6 +4,7 @@ import { extractMYPhoneDigits } from '../lib/validation';
 import { theme } from '../theme';
 import type {
   ApplicationTask,
+  CrmLeadSync,
   CrmStage,
   DraftApplication,
   PrescreenResponse,
@@ -29,6 +30,25 @@ async function realisticDelay() {
 
 function errorJson(status: number, code: string, message: string) {
   return HttpResponse.json({ code, message }, { status });
+}
+
+const consentDone = (d: TrackedApplication['directors'][number]) =>
+  d.consent?.status === 'CONSENTED' || d.consent?.status === 'MANUAL';
+
+/** Directors who must consent (applicant, or 25% or more) and have not yet. */
+function pendingConsents(app: TrackedApplication) {
+  return app.directors.filter((d) => d.consentRequired && !consentDone(d));
+}
+
+function newReferenceId() {
+  let id = String(1 + Math.floor(Math.random() * 9));
+  while (id.length < 16) id += Math.floor(Math.random() * 10);
+  return id;
+}
+
+/** Demo mobile for a director when the CRM has none on file. */
+function demoMobile(idx: number) {
+  return `01${2 + (idx % 7)}-${String(3456789 + idx * 1111).slice(0, 3)} ${String(6789 + idx * 37).slice(-4)}`;
 }
 
 export const handlers = [
@@ -201,18 +221,24 @@ export const handlers = [
       tenureMonths: body.financing.tenureMonths,
       concept: body.concept,
       scorecard,
-      stage: 'LEAD_RECEIVED',
+      stage: 'PENDING_CONSENT',
       assignedRm: rm,
+      applicantMobile: body.business.mobile,
       tasks: [],
-      directors: body.directors.map((d, idx) => ({
-        id: d.id || `dir-${idx + 1}`,
-        name: d.name,
-        nric: d.nric,
-        kycStatus: ['CONSENTED', 'MANUAL'].includes(body.directorConsents?.[d.id]?.status || '')
-          ? 'VERIFIED'
-          : 'PENDING',
-        kycToken: `kyc-${ref}-${d.id || idx + 1}`,
-      })),
+      directors: body.directors.map((d, idx) => {
+        const applicantId = body.contactDirectorId || body.directors[0]?.id;
+        return {
+          id: d.id || `dir-${idx + 1}`,
+          name: d.name,
+          nric: d.nric,
+          role: d.role,
+          sharePct: d.sharePct,
+          isApplicant: d.id === applicantId,
+          consentRequired: d.id === applicantId || Number(d.sharePct) >= 25,
+          kycStatus: 'PENDING',
+          kycToken: `kyc-${ref}-${d.id || idx + 1}`,
+        };
+      }),
       documents: (body.documents || []).map((doc) => ({
         docId: doc.id,
         fileName: doc.fileName,
@@ -224,38 +250,10 @@ export const handlers = [
         uploadedAt: doc.uploadedAt,
       })),
       activity: [
-        ...(Object.values(body.directorConsents || {}).some(
-          (c) => c.status === 'CONSENTED' || c.status === 'MANUAL'
-        )
-          ? [
-              {
-                at: new Date().toISOString(),
-                text: `Business owner consent received from ${
-                  Object.values(body.directorConsents || {}).filter(
-                    (c) => c.status === 'CONSENTED' || c.status === 'MANUAL'
-                  ).length
-                } director(s) before document upload.`,
-              },
-            ]
-          : []),
-        ...(Object.values(body.mykadUploads || {}).some(
-          (u) => u.frontFileName && u.backFileName
-        )
-          ? [
-              {
-                at: new Date().toISOString(),
-                text: 'Individual MyKad copies submitted with application.',
-              },
-            ]
-          : []),
-        ...((body.documents || []).length > 0
-          ? [
-              {
-                at: new Date().toISOString(),
-                text: `${body.documents?.length} supporting document(s) attached during application.`,
-              },
-            ]
-          : []),
+        {
+          at: new Date().toISOString(),
+          text: `Your RM will send a consent link to each business owner, then a link to upload your documents.`,
+        },
         {
           at: new Date().toISOString(),
           text: `Application ${ref} submitted and assigned to ${rm.name}.`,
@@ -268,7 +266,7 @@ export const handlers = [
 
     return HttpResponse.json({
       ref,
-      stage: 'LEAD_RECEIVED' as CrmStage,
+      stage: 'PENDING_CONSENT' as CrmStage,
       assignedRm: rm,
     });
   }),
@@ -338,6 +336,92 @@ export const handlers = [
 
     persistDb();
     return HttpResponse.json({ docId });
+  }),
+
+  // POST /api/applications/:ref/crm  (stores the CRMNEXT lead sync state on the application)
+  http.post('/api/applications/:ref/crm', async ({ params, request }) => {
+    await delay(80);
+    const ref = String(params.ref).toUpperCase();
+    const db = getDb();
+    const app = db.applications[ref];
+    if (!app) return errorJson(404, 'APPLICATION_NOT_FOUND', 'Application not found.');
+    app.crm = (await request.json()) as CrmLeadSync;
+    persistDb();
+    return HttpResponse.json({ ok: true });
+  }),
+
+  // POST /api/applications/:ref/consent/:directorId  (director consent through the CRM link)
+  http.post('/api/applications/:ref/consent/:directorId', async ({ params, request }) => {
+    await realisticDelay();
+    const ref = String(params.ref).toUpperCase();
+    const db = getDb();
+    const app = db.applications[ref];
+    if (!app) return errorJson(404, 'APPLICATION_NOT_FOUND', 'Application not found.');
+    const director = app.directors.find((d) => d.id === String(params.directorId));
+    if (!director) return errorJson(404, 'DIRECTOR_NOT_FOUND', 'Director not found on this application.');
+    if (!director.consent || director.consent.status === 'PENDING') {
+      return errorJson(409, 'LINK_NOT_SENT', 'No consent link has been sent to this director yet.');
+    }
+    if (consentDone(director)) return HttpResponse.json(app);
+
+    const body = (await request.json()) as { faceMatchScore?: number; referenceId?: string };
+    if (body.referenceId && body.referenceId !== director.consent.referenceId) {
+      return errorJson(400, 'REFERENCE_MISMATCH', 'The reference ID does not match this consent link.');
+    }
+
+    director.consent = {
+      ...director.consent,
+      status: 'CONSENTED',
+      method: 'SMS_LINK',
+      consentedAt: new Date().toISOString(),
+      faceMatchScore: body.faceMatchScore,
+    };
+    director.kycStatus = 'VERIFIED';
+    app.activity.unshift({
+      at: new Date().toISOString(),
+      text: `${director.name} verified their identity and gave consent for credit checks.`,
+    });
+
+    if (pendingConsents(app).length === 0) {
+      app.tasks
+        .filter((t) => t.type === 'DIRECTOR_CONSENT' && t.status === 'OPEN')
+        .forEach((t) => (t.status = 'DONE'));
+      app.activity.unshift({
+        at: new Date().toISOString(),
+        text: 'All business owners have consented. Your RM will now send you a link to upload documents.',
+      });
+    }
+    persistDb();
+    return HttpResponse.json(app);
+  }),
+
+  // POST /api/applications/:ref/documents/submit  (customer finishes the document link)
+  http.post('/api/applications/:ref/documents/submit', async ({ params, request }) => {
+    await realisticDelay();
+    const ref = String(params.ref).toUpperCase();
+    const db = getDb();
+    const app = db.applications[ref];
+    if (!app) return errorJson(404, 'APPLICATION_NOT_FOUND', 'Application not found.');
+    const body = (await request.json()) as {
+      taskId?: string;
+      einvoice?: TrackedApplication['einvoice'];
+    };
+    const task = app.tasks.find(
+      (t) => t.type === 'DOCUMENT_UPLOAD' && (body.taskId ? t.id === body.taskId : t.status === 'OPEN')
+    );
+    if (!task) return errorJson(409, 'LINK_NOT_SENT', 'No document request is open for this application.');
+    if (task.status === 'OPEN') {
+      task.status = 'DONE';
+      app.einvoice = body.einvoice;
+      app.stage = 'APPLICATION_RECEIVED';
+      const count = app.documents.filter((d) => d.taskId === task.id).length;
+      app.activity.unshift({
+        at: new Date().toISOString(),
+        text: `You uploaded ${count} document(s). Your application is now with credit assessment.`,
+      });
+      persistDb();
+    }
+    return HttpResponse.json(app);
   }),
 
   // POST /api/applications/:ref/kyc/:directorId
@@ -537,7 +621,49 @@ export const handlers = [
     const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
     const dueDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-    if (body.type === 'DIRECTOR_EKYC') {
+    if (body.type === 'DIRECTOR_CONSENT') {
+      const pending = pendingConsents(app);
+      if (pending.length === 0) {
+        return errorJson(409, 'NOTHING_PENDING', 'Every business owner has already consented.');
+      }
+      const mobiles: Record<string, string> = body.payload?.mobiles || {};
+      pending.forEach((d) => {
+        const idx = app.directors.indexOf(d);
+        d.consent = {
+          directorId: d.id,
+          status: 'SMS_SENT',
+          mobile: mobiles[d.id] || d.consent?.mobile || (d.isApplicant && app.applicantMobile) || demoMobile(idx),
+          referenceId: newReferenceId(),
+          sentAt: new Date().toISOString(),
+          faceMatchAttempts: 0,
+        };
+        d.kycStatus = 'LINK_SENT';
+      });
+      // A resend replaces the open consent request.
+      app.tasks = app.tasks.filter((t) => !(t.type === 'DIRECTOR_CONSENT' && t.status === 'OPEN'));
+      app.stage = 'PENDING_CONSENT';
+      app.activity.unshift({
+        at: new Date().toISOString(),
+        text: `Your RM sent consent links by SMS to ${pending.length} business owner(s).`,
+      });
+    } else if (body.type === 'DOCUMENT_UPLOAD') {
+      const pending = pendingConsents(app);
+      if (pending.length > 0) {
+        return errorJson(
+          409,
+          'CONSENT_PENDING',
+          `Waiting for consent from ${pending.map((d) => d.name).join(', ')}. Send the document link after every business owner has consented.`
+        );
+      }
+      if (app.tasks.some((t) => t.type === 'DOCUMENT_UPLOAD' && t.status === 'OPEN')) {
+        return errorJson(409, 'ALREADY_SENT', 'A document link is already open for this application.');
+      }
+      app.stage = 'PENDING_DOCUMENTS';
+      app.activity.unshift({
+        at: new Date().toISOString(),
+        text: 'Your RM sent you a secure link to upload your documents.',
+      });
+    } else if (body.type === 'DIRECTOR_EKYC') {
       app.directors = app.directors.map((d) => ({
         ...d,
         kycStatus: d.kycStatus === 'VERIFIED' ? 'VERIFIED' : 'LINK_SENT',
@@ -617,6 +743,23 @@ export const handlers = [
       task.status = 'DONE_BY_RM';
       if (task.type === 'DIRECTOR_EKYC') {
         app.directors = app.directors.map((d) => ({ ...d, kycStatus: 'VERIFIED' }));
+      }
+      if (task.type === 'DIRECTOR_CONSENT') {
+        // Signed consent forms received at a branch.
+        app.directors = app.directors.map((d) =>
+          d.consentRequired && !consentDone(d)
+            ? {
+                ...d,
+                kycStatus: 'VERIFIED',
+                consent: {
+                  ...(d.consent || { directorId: d.id }),
+                  status: 'MANUAL',
+                  method: 'MANUAL',
+                  consentedAt: new Date().toISOString(),
+                },
+              }
+            : d
+        );
       }
       app.activity.unshift({
         at: new Date().toISOString(),

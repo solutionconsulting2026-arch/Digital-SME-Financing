@@ -1,4 +1,3 @@
-import { CRM_STAGE, syncCrmLead } from '../../lib/crm';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -185,11 +184,8 @@ export function BusinessStep() {
       applyPrescreen(prescreen);
       setStep('details');
 
-      const updatedDraft = useDraftStore.getState().draft;
-      await Promise.all([
-        api.saveDraft(updatedDraft).catch(() => {}),
-        syncCrmLead(CRM_STAGE.NEW_LEAD),
-      ]);
+      // The CRM lead is created only when the application is submitted.
+      await api.saveDraft(useDraftStore.getState().draft).catch(() => {});
 
       setPrescreening(false);
       navigate('/apply/details');

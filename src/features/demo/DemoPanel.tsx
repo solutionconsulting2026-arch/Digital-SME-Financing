@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
-import { api } from '../../lib/api';
+import { FileUp, Send, SlidersHorizontal } from 'lucide-react';
+import { api, ApiClientError } from '../../lib/api';
 import { useTrackerStore } from '../../store/trackerStore';
 import type { CrmStage } from '../../types/api';
 import { Button } from '../../components/Button';
@@ -30,6 +30,8 @@ export function DemoPanel() {
     try {
       await fn();
       setStatusNote(`${label} — queued in CRM mock (tracker poll picks up within 5s).`);
+    } catch (err) {
+      setStatusNote(err instanceof ApiClientError ? err.message : `${label} failed.`);
     } finally {
       setBusy(false);
     }
@@ -93,6 +95,56 @@ export function DemoPanel() {
                 </span>
                 <span className="font-medium text-primary">{application.stage}</span>
               </div>
+
+              {/* 0. Links sent from the CRM after submission */}
+              {(() => {
+                const owners = application.directors.filter((d) => d.consentRequired);
+                const consented = owners.filter(
+                  (d) => d.consent?.status === 'CONSENTED' || d.consent?.status === 'MANUAL'
+                ).length;
+                const allConsented = owners.length > 0 && consented === owners.length;
+                const docLinkSent = application.tasks.some((t) => t.type === 'DOCUMENT_UPLOAD');
+                return (
+                  <div className="space-y-3 border-b border-line pb-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-14 font-semibold text-ink">CRM links</p>
+                      <span className="text-12 text-muted">
+                        {consented} of {owners.length} owners consented
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <Button
+                        size="sm"
+                        disabled={busy || allConsented}
+                        data-testid="crm-send-consent"
+                        onClick={() =>
+                          runAction('Consent links sent by SMS', () =>
+                            api.demoAddTask(application.ref, 'DIRECTOR_CONSENT')
+                          )
+                        }
+                      >
+                        <Send className="h-4 w-4" aria-hidden="true" />
+                        1. Send consent links
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={allConsented ? 'primary' : 'outline'}
+                        disabled={busy || !allConsented || docLinkSent}
+                        data-testid="crm-send-documents"
+                        onClick={() =>
+                          runAction('Document link sent', () => api.demoAddTask(application.ref, 'DOCUMENT_UPLOAD'))
+                        }
+                      >
+                        <FileUp className="h-4 w-4" aria-hidden="true" />
+                        2. Send document link
+                      </Button>
+                    </div>
+                    {!allConsented && (
+                      <p className="text-12 text-muted">The document link unlocks once every business owner has consented.</p>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* 1. Advance Stage */}
               <div className="space-y-2 border-b border-line pb-4">

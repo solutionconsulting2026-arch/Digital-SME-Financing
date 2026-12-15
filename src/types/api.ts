@@ -1,6 +1,6 @@
 import type { FinancingConcept, ProductId } from '../theme';
 
-export type Step = 'product' | 'business' | 'details' | 'documents' | 'consent' | 'submitted';
+export type Step = 'product' | 'business' | 'details' | 'review' | 'submitted';
 
 export interface UploadedDraftDocument {
   id: string;
@@ -26,7 +26,8 @@ export interface DirectorMyKadUpload {
 /**
  * Business owner consent. Every director/shareholder with 25% or more must consent
  * (credit check + PDPA) before documents are collected. Directors under 25% are
- * inactive and need no consent.
+ * inactive and need no consent. Consent is collected after the application is
+ * submitted: the RM sends each director a consent link from the CRM.
  */
 export type DirectorConsentStatus = 'PENDING' | 'SMS_SENT' | 'CONSENTED' | 'MANUAL';
 
@@ -166,6 +167,8 @@ export type CrmStage =
   | 'DECLINED';
 
 export type TaskType =
+  | 'DIRECTOR_CONSENT'
+  | 'DOCUMENT_UPLOAD'
   | 'DIRECTOR_EKYC'
   | 'UPLOAD_BANK_STATEMENTS'
   | 'UPLOAD_SUPPORTING_DOC'
@@ -200,6 +203,14 @@ export interface TrackedDirector {
   nric: string;
   kycStatus: 'PENDING' | 'LINK_SENT' | 'VERIFIED' | 'MISMATCH';
   kycToken?: string;
+  role?: string;
+  sharePct?: number;
+  /** The director who filled in the application. */
+  isApplicant?: boolean;
+  /** Applicant, or 25% or more: must consent before documents are requested. */
+  consentRequired?: boolean;
+  /** Consent state, set when the RM sends the consent link from the CRM. */
+  consent?: DirectorConsent;
 }
 
 export interface UploadedDocumentMeta {
@@ -235,6 +246,12 @@ export interface TrackedApplication {
   directors: TrackedDirector[];
   documents: UploadedDocumentMeta[];
   activity: { at: string; text: string }[];
+  /** Applicant's mobile on file: the document link sends its OTP here. */
+  applicantMobile?: string;
+  /** e-Invoice readiness, captured with the document upload link. */
+  einvoice?: { registered?: 'YES' | 'NO'; tin?: string };
+  /** CRMNEXT lead created when the application was submitted. */
+  crm?: CrmLeadSync;
 }
 
 export interface ApiError {

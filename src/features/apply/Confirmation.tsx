@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Check, CheckCircle2, Copy, Mail, Phone, UserCheck } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Check, CheckCircle2, Copy, FileUp, Mail, Phone, UserCheck } from 'lucide-react';
 import { useDraftStore } from '../../store/draftStore';
 import { AppShell } from '../../app/AppShell';
 import { Button } from '../../components/Button';
@@ -40,7 +40,7 @@ export function Confirmation() {
             </div>
             <h1 className="text-28 font-bold text-ink">Application submitted</h1>
             <p className="text-16 text-muted max-w-md">
-              Thank you. Your SME financing application has been received and assigned to a dedicated RHB Relationship Manager.
+              Your application is recorded and assigned to your RHB Relationship Manager.
             </p>
           </div>
 
@@ -95,20 +95,28 @@ export function Confirmation() {
             </div>
           </div>
 
-          {/* Next steps (3 bullets) */}
+          {/* Next steps: links sent from the CRM */}
           <div className="space-y-2.5">
             <h2 className="text-16 font-semibold text-ink">What happens next</h2>
-            <ul className="space-y-2 text-14 text-muted list-disc pl-5">
-              <li>
-                Your Relationship Manager will review your company profile and send any required verification or document requests to your tracker.
-              </li>
-              <li>
-                Directors will receive secure links to complete digital identity verification (eKYC) from their phone.
-              </li>
-              <li>
-                Once assessment is complete, you&apos;ll receive your offer in principle directly in the tracker to review and accept.
-              </li>
-            </ul>
+            <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {[
+                { icon: UserCheck, title: 'Owner consent', desc: 'Each director gets an SMS consent link' },
+                { icon: FileUp, title: 'Documents', desc: 'You get a document upload link' },
+                { icon: BadgeCheck, title: 'Offer', desc: 'Offer in principle in your tracker' },
+              ].map(({ icon: Icon, title, desc }, idx) => (
+                <li key={title} className="flex items-start gap-2.5 rounded-xl bg-bg p-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span>
+                    <span className="block text-14 font-semibold text-ink">
+                      {idx + 1}. {title}
+                    </span>
+                    <span className="block text-12 text-muted">{desc}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
