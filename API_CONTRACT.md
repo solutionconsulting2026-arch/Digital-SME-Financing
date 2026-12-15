@@ -181,7 +181,7 @@ interface TrackedApplication {
 ### 6. Links sent from the CRM (consent and documents)
 
 After submission (`POST /applications`, stage `PENDING_CONSENT`), the RM sends links from the CRM.
-The link apps live in separate repositories (Digital-SME-Consent, Digital-SME-Documents) and call these endpoints.
+The link apps live in separate repositories (consentsme, documentsuploadsme) and call these endpoints.
 
 | Method | Path | Body | Result |
 |---|---|---|---|

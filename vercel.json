@@ -18,11 +18,11 @@
   "rewrites": [
     {
       "source": "/consent/:path*",
-      "destination": "https://digital-sme-consent.vercel.app/consent/:path*"
+      "destination": "https://consentsme.vercel.app/consent/:path*"
     },
     {
       "source": "/documents/:path*",
-      "destination": "https://digital-sme-documents.vercel.app/documents/:path*"
+      "destination": "https://documentsuploadsme.vercel.app/documents/:path*"
     },
     {
       "source": "/api/crm/:path*",

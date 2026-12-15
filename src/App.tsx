@@ -23,8 +23,8 @@ export function App() {
         <Route path="/track" element={<Tracker />} />
         <Route path="/track/:ref" element={<Tracker />} />
         <Route path="/kyc/:ref/:directorId" element={<KycFlow />} />
-        {/* /consent/* and /documents/* are separate apps (Digital-SME-Consent and
-            Digital-SME-Documents repos), served on this domain by vercel.json / vite proxy. */}
+        {/* /consent/* and /documents/* are separate apps (consentsme and
+            documentsuploadsme repos), served on this domain by vercel.json / vite proxy. */}
         <Route path="*" element={<Navigate to="/apply" replace />} />
       </Routes>
     </BrowserRouter>

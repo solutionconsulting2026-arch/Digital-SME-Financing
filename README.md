@@ -12,9 +12,9 @@ The customer journey ends at submission. Consent and documents are collected aft
 | 2. Details & financing | Applicant | this repo | `/apply/details` |
 | 3. Review & submit: creates the application and the CRM lead (Pending Consent) | Applicant | this repo | `/apply/review` |
 | 4. RM sends consent links (SMS, 16-digit reference ID) | RM in CRM | this repo (Demo panel / CRM) | — |
-| 5. Business owner consent: OTP, MyKad, selfie, credit & PDPA consent, face match | Each director with 25% or more, and the applicant | **Digital-SME-Consent** | `/consent/:ref/:directorId` |
+| 5. Business owner consent: OTP, MyKad, selfie, credit & PDPA consent, face match | Each director with 25% or more, and the applicant | **consentsme** | `/consent/:ref/:directorId` |
 | 6. RM sends document link (only after every owner has consented) | RM in CRM | this repo (Demo panel / CRM) | — |
-| 7. Documents: bank statements, SSM, financials, e-Invoice TIN | Applicant | **Digital-SME-Documents** | `/documents/:ref` |
+| 7. Documents: bank statements, SSM, financials, e-Invoice TIN | Applicant | **documentsuploadsme** | `/documents/:ref` |
 
 CRM lead statuses: New Lead → Pending Consent (on submit) → Document Collection Pending (last owner consents) → Credit Approval in Progress (documents submitted). The lead state is stored on the application record, so the links move the lead on from any phone.
 
@@ -23,15 +23,15 @@ The two link apps are served under this domain (`vercel.json` rewrites; `vite.co
 Local dev with all three apps:
 
 ```bash
-(cd ../Digital-SME-Consent && npm run dev -- --port 5174)
-(cd ../Digital-SME-Documents && npm run dev -- --port 5175)
+(cd ../consentsme && npm run dev -- --port 5174)
+(cd ../documentsuploadsme && npm run dev -- --port 5175)
 npm run dev
 ```
 
 Full end-to-end test across the three apps:
 
 ```bash
-CONSENT_APP_DIR=../Digital-SME-Consent DOCUMENTS_APP_DIR=../Digital-SME-Documents npm run test:e2e
+CONSENT_APP_DIR=../consentsme DOCUMENTS_APP_DIR=../documentsuploadsme npm run test:e2e
 ```
 
 Without those variables the e2e test covers the journey up to the consent links. Docker/nginx deployments must also route `/consent/` and `/documents/` to the two apps.

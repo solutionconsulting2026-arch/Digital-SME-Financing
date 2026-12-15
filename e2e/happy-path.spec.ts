@@ -121,7 +121,7 @@ test.describe('RHB SME Financing Happy Path', () => {
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
         'base64'
       );
-      // Each director opens their SMS link (Digital-SME-Consent app)
+      // Each director opens their SMS link (consentsme app)
       for (const [id, name] of [
         ['dir-1', 'Siti Binti Kassim'],
         ['dir-2', 'Lim Wei Jian'],
@@ -153,7 +153,7 @@ test.describe('RHB SME Financing Happy Path', () => {
       await expect(page.getByTestId('document-link')).toBeVisible({ timeout: 9000 });
       await page.getByTestId('document-link').click();
 
-      // Customer uploads documents (Digital-SME-Documents app)
+      // Customer uploads documents (documentsuploadsme app)
       await expect(page).toHaveURL(new RegExp(`/documents/${appRef}`));
       await page.getByRole('button', { name: /send otp/i }).click();
       for (let i = 0; i < 6; i++) await page.getByLabel(`OTP digit ${i + 1}`).fill('123456'[i]);
