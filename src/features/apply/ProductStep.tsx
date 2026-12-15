@@ -49,11 +49,12 @@ export function ProductStep() {
           </p>
 
           {/* 4 numbered steps */}
-          <ol className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <ol className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {[
               { num: '1', title: 'Verify your business', desc: 'BRN and OTP, SSM and CTOS check' },
-              { num: '2', title: 'Tell us your need', desc: 'Amount, tenure and an AI recommendation' },
-              { num: '3', title: 'Submit to your RM', desc: 'Reference number in minutes' },
+              { num: '2', title: 'Company & owners', desc: 'Confirm pre-filled directors and shares' },
+              { num: '3', title: 'Your need', desc: 'AI recommends the right facility' },
+              { num: '4', title: 'Submit to your RM', desc: 'Reference number in minutes' },
             ].map((item) => (
               <li
                 key={item.num}

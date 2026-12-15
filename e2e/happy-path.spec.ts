@@ -65,15 +65,21 @@ test.describe('RHB SME Financing Happy Path', () => {
 
     await page.getByLabel(/i confirm these details are correct/i).check();
 
-    // AI advisor: the customer describes the need, the facility is recommended (no product picker)
+    await page.getByRole('button', { name: /^continue/i }).click();
+
+    // Step 3: Your need. The AI advisor recommends the facility (no product picker)
+    await expect(page).toHaveURL(/\/apply\/need/);
     await expect(page.getByRole('radiogroup', { name: /sme financing products/i })).toHaveCount(0);
     await page.getByLabel(/tell us what you need the financing for/i).fill(
       'Install a CNC machine and solar panels at our factory'
     );
     await expect(page.getByTestId('ai-product-name')).toHaveText(/BNM Fund/, { timeout: 5000 });
     await expect(page.getByTestId('ai-recommendation')).toContainText(/% match/);
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/step2-ai-recommendation-1440.png`, fullPage: true });
-    await page.getByRole('button', { name: /continue/i }).click();
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/step3-need-ai-1440.png`, fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/step3-need-ai-390.png`, fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole('button', { name: /continue with this facility/i }).last().click();
 
     // Step 3: Review & submit (closes the application and creates the CRM record)
     await expect(page).toHaveURL(/\/apply\/review/);

@@ -47,6 +47,7 @@ export function AppShell({
   const steps: StepItem[] = [
     { id: 'business', label: t('steps.business') },
     { id: 'details', label: t('steps.details') },
+    { id: 'need', label: t('steps.need') },
     { id: 'review', label: t('steps.review') },
   ];
 
