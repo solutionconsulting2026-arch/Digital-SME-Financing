@@ -26,6 +26,7 @@
  *   CRMNEXT_PRODUCT     fallback product when the app's product isn't mapped (default "Term Loan")
  *   CRMNEXT_RATING      default "Hot"
  *   CRMNEXT_ASSIGN_TO   default "Mr. James Thomas"
+ *   CRMNEXT_LEAD_SOURCE lead source on new leads (default "Website")
  *   CRMNEXT_DOC_OBJECT_TYPE  default 6 (Lead) for document uploads
  *
  * Document upload (multipart/form-data to /api/crm/document):
@@ -61,14 +62,14 @@ export const FIELD_MAP = {
   tenureYears: 'Lea_ex10_25',
   amount: 'Amount',
   estimatedInstalment: 'Lea_ex1_10',
-  email: 'Email',
+  email: ['Email', 'SecondaryEmail'],
   mobile: 'MobilePhone',
-  entityType: 'Lea_ex11_1',
+  entityType: 'Lea_ex11_43',
   incorporationDate: 'Lea_ex5_35', // Date of incorporation
   msicCode: 'lea_ex11_2',
-  address: 'Address',
+  address: ['Address', 'Lea_ex4_75'],
   paidUpCapital: 'Lea_ex4_65',
-  turnover: 'Lea_ex3_42',
+  turnover: ['Lea_ex3_42', 'Lea_ex11_50'], // Yearly revenue turnover (MYR)
   employees: 'Lea_ex2_82', // No. of employees
   directorName: 'Lea_ex7_2',
   mykadNumber: 'Lea_ex9_186',
@@ -80,12 +81,28 @@ export const FIELD_MAP = {
   bankStatementFileId: 'Lea_ex11_28', // DMS file ID of the bank statements
   ssmFileId: 'Lea_ex11_30', // DMS file ID of the SSM documents
   managementAccountsFileId: 'Lea_ex11_31', // DMS file ID of the management account statements
+  industry: 'Industry',
+  leadSource: 'LeadSource',
+  businessSector: 'Lea_ex11_44', // Business Sector (MSIC section)
+  subIndustry: 'Lea_ex11_45', // Sub-Business Industry (MSIC description)
+  financialYear: 'Lea_ex11_48',
+  totalAssets: 'Lea_ex11_49', // Total company assets (MYR)
+  city: 'City',
+  state: 'State',
+  country: 'Country',
+  zipCode: 'ZipCode',
+  interestRate: 'Lea_ex9_152',
 } as const;
+
+/** The CRM field(s) a key is written to; a key can feed more than one field. */
+const targets = (f: string | readonly string[]): readonly string[] => (typeof f === 'string' ? [f] : f);
+/** First (main) CRM field of a key, for error matching. */
+const main = (k: FieldKey) => targets(FIELD_MAP[k])[0];
 
 type FieldKey = keyof typeof FIELD_MAP;
 
 /** CRM phone fields hold at most 12 characters: send digits only, e.g. "+60 12-345 6789" -> "60123456789". */
-const PHONE_FIELDS = new Set<string>([FIELD_MAP.mobile, FIELD_MAP.contactNumber]);
+const PHONE_FIELDS = new Set<string>([main('mobile'), main('contactNumber')]);
 function phone(value: string): string {
   const digits = value.replace(/\D/g, '');
   return digits.length > 12 ? digits.slice(-12) : digits;
@@ -95,19 +112,21 @@ function phone(value: string): string {
 function mapFields(input: unknown): Record<string, string | number> {
   const out: Record<string, string | number> = {};
   if (!input || typeof input !== 'object') return out;
-  for (const [key, crmField] of Object.entries(FIELD_MAP) as [FieldKey, string][]) {
+  for (const [key, fields] of Object.entries(FIELD_MAP) as [FieldKey, string | readonly string[]][]) {
     const value = (input as Record<string, unknown>)[key];
-    if (typeof value === 'number' && Number.isFinite(value)) out[crmField] = value;
-    else if (typeof value === 'string' && value.trim()) {
-      const v = PHONE_FIELDS.has(crmField) ? phone(value) : value.trim().slice(0, 500);
-      if (v) out[crmField] = v;
+    for (const crmField of targets(fields)) {
+      if (typeof value === 'number' && Number.isFinite(value)) out[crmField] = value;
+      else if (typeof value === 'string' && value.trim()) {
+        const v = PHONE_FIELDS.has(crmField) ? phone(value) : value.trim().slice(0, 500);
+        if (v) out[crmField] = v;
+      }
     }
   }
   return out;
 }
 
 /** CRM screen labels, as they appear in its validation messages, for each mapped field. */
-const FIELD_LABELS: [RegExp, string][] = [
+const FIELD_LABELS: [RegExp, string | readonly string[]][] = [
   [/contact number/i, FIELD_MAP.contactNumber],
   [/mobile/i, FIELD_MAP.mobile],
   [/secondary/i, FIELD_MAP.secondaryEmail],
@@ -116,8 +135,19 @@ const FIELD_LABELS: [RegExp, string][] = [
   [/ssm/i, FIELD_MAP.ssmFileId],
   [/management account/i, FIELD_MAP.managementAccountsFileId],
   [/mykad.*(upload|document|copy|file|image)|(upload|document|copy|file|image).*mykad/i, FIELD_MAP.mykadFileId],
-  [/e-?mail/i, FIELD_MAP.email],
+  [/e-?mail/i, 'Email'],
   [/brn/i, FIELD_MAP.brn],
+  [/lead ?source/i, FIELD_MAP.leadSource],
+  [/sub.?business|sub.?industry/i, FIELD_MAP.subIndustry],
+  [/business sector|sector/i, FIELD_MAP.businessSector],
+  [/industry/i, FIELD_MAP.industry],
+  [/financial year/i, FIELD_MAP.financialYear],
+  [/total (company )?assets|assets/i, FIELD_MAP.totalAssets],
+  [/interest/i, FIELD_MAP.interestRate],
+  [/zip|post ?code/i, FIELD_MAP.zipCode],
+  [/country/i, FIELD_MAP.country],
+  [/\bstate\b/i, FIELD_MAP.state],
+  [/\bcity\b/i, FIELD_MAP.city],
   [/company|account/i, 'CompanyName'],
   [/financing purpose|purpose/i, FIELD_MAP.financingPurpose],
   [/tenure/i, FIELD_MAP.tenureYears],
@@ -128,18 +158,21 @@ const FIELD_LABELS: [RegExp, string][] = [
   [/msic/i, FIELD_MAP.msicCode],
   [/address/i, FIELD_MAP.address],
   [/paid.?up|capital/i, FIELD_MAP.paidUpCapital],
-  [/turnover/i, FIELD_MAP.turnover],
+  [/revenue|turnover/i, FIELD_MAP.turnover],
   [/employee/i, FIELD_MAP.employees],
   [/director/i, FIELD_MAP.directorName],
   [/mykad|ic number|nric/i, FIELD_MAP.mykadNumber],
   [/ekyc|e-kyc/i, FIELD_MAP.ekyc],
 ];
 
-/** The mapped field a CRM rejection message names, if it is one we sent. */
-function fieldInError(message: string, fields: Record<string, unknown>): string | undefined {
-  for (const [re, field] of FIELD_LABELS) if (re.test(message) && field in fields) return field;
-  if (/date/i.test(message) && FIELD_MAP.incorporationDate in fields) return FIELD_MAP.incorporationDate;
-  return undefined;
+/** The mapped fields a CRM rejection message names, if they are ones we sent. */
+function fieldInError(message: string, fields: Record<string, unknown>): string[] {
+  for (const [re, f] of FIELD_LABELS) {
+    const sent = targets(f).filter((x) => x in fields);
+    if (re.test(message) && sent.length) return sent;
+  }
+  if (/date/i.test(message) && main('incorporationDate') in fields) return [main('incorporationDate')];
+  return [];
 }
 
 /**
@@ -154,17 +187,17 @@ async function saveWithFields(
 ): Promise<{ result: SaveObjectResult; fieldsSaved: boolean; fieldsError?: string }> {
   let current = { ...fields };
   const errors: string[] = [];
-  for (let attempt = 0; attempt < 8 && Object.keys(current).length > 0; attempt++) {
+  for (let attempt = 0; attempt < 12 && Object.keys(current).length > 0; attempt++) {
     try {
       const result = await saveObject(token, [build(current)]);
       return { result, fieldsSaved: true, fieldsError: errors.length ? errors.join(' | ') : undefined };
     } catch (err) {
       const message = (err instanceof Error ? err.message : String(err)).trim();
       const bad = fieldInError(message, current);
-      console.warn('[crm] rejected with mapped fields:', message, bad ? `-> dropping ${bad}` : '-> dropping all');
-      errors.push(bad ? `${bad} not saved: ${message}` : message);
-      if (!bad) break;
-      delete current[bad];
+      console.warn('[crm] rejected with mapped fields:', message, bad.length ? `-> dropping ${bad.join(', ')}` : '-> dropping all');
+      errors.push(bad.length ? `${bad.join(', ')} not saved: ${message}` : message);
+      if (!bad.length) break;
+      for (const f of bad) delete current[f];
     }
   }
   const result = await saveObject(token, [build({})]);
@@ -390,7 +423,7 @@ export async function handleLead(request: Request) {
             AssignTo: env('CRMNEXT_ASSIGN_TO', 'Mr. James Thomas'),
           },
         }),
-        { CompanyName: ACCOUNT_ID(), ...mapFields(body.fields) }
+        { CompanyName: ACCOUNT_ID(), LeadSource: env('CRMNEXT_LEAD_SOURCE', 'Website'), ...mapFields(body.fields) }
       );
       const leadId = extractLeadId(result);
       if (!leadId) throw new CrmError('Lead created but no LeadId returned', 502, result);

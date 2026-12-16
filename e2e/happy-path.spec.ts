@@ -72,8 +72,8 @@ test.describe('RHB SME Financing Happy Path', () => {
     // Step 3: Your need. The AI advisor recommends the facility (no product picker)
     await expect(page).toHaveURL(/\/apply\/need/);
     await expect(page.getByRole('radiogroup', { name: /sme financing products/i })).toHaveCount(0);
-    await page.getByLabel(/tell us what you need the financing for/i).fill(
-      'Install a CNC machine and solar panels at our factory'
+    await page.getByLabel(/what do you need the financing for/i).selectOption(
+      'Install solar panels or energy-efficient equipment'
     );
     await expect(page.getByTestId('ai-product-name')).toHaveText(/BNM Fund/, { timeout: 5000 });
     await expect(page.getByTestId('ai-recommendation')).toContainText(/% match/);

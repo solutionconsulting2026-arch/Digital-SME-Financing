@@ -19,6 +19,9 @@ import { Button } from '../../components/Button';
 import { Field, inputBaseClass } from '../../components/Field';
 import { SheetModal } from '../../components/SheetModal';
 
+const THIS_YEAR = new Date().getFullYear();
+const FINANCIAL_YEARS = [THIS_YEAR - 1, THIS_YEAR - 2, THIS_YEAR - 3].map(String);
+
 export function DetailsStep() {
   const navigate = useNavigate();
   const draft = useDraftStore((s) => s.draft);
@@ -361,6 +364,35 @@ export function DetailsStep() {
                 />
               </Field>
 
+              <Field id="financial-year" label="Financial year" required>
+                <select
+                  id="financial-year"
+                  value={draft.company.financialYear || ''}
+                  onChange={(e) => updateCompany({ financialYear: e.target.value })}
+                  className={inputBaseClass}
+                >
+                  {FINANCIAL_YEARS.map((y) => (
+                    <option key={y} value={y}>
+                      FY{y}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field id="total-assets" label="Total company assets (RM)" hint="From your latest accounts">
+                <input
+                  id="total-assets"
+                  type="number"
+                  inputMode="numeric"
+                  value={draft.company.totalAssets || ''}
+                  onChange={(e) => updateCompany({ totalAssets: e.target.value })}
+                  placeholder="2500000"
+                  className={`${inputBaseClass} tabular-nums`}
+                />
+              </Field>
+
               <Field id="website" label="Company website" hint="Optional">
                 <input
                   id="website"
@@ -371,6 +403,8 @@ export function DetailsStep() {
                   className={inputBaseClass}
                 />
               </Field>
+
+
             </div>
           </div>
         </section>

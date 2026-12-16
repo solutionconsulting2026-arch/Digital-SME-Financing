@@ -4,7 +4,7 @@ import { theme, type ProductId } from '../../theme';
 import { formatRMDecimal } from '../../lib/format';
 import { calcInstalment } from '../../lib/finance';
 import { useDraftStore } from '../../store/draftStore';
-import { REQUIREMENT_EXAMPLES, recommendProduct, snapTenure, type Recommendation } from '../../lib/productAdvisor';
+import { NEED_OPTIONS, recommendProduct, snapTenure, type Recommendation } from '../../lib/productAdvisor';
 import { inputBaseClass } from '../../components/Field';
 
 export const MIN_REQUIREMENT = 8;
@@ -68,38 +68,75 @@ export function useAiRecommendation() {
   return { rec, hasInput, thinking, ready: hasInput && !thinking };
 }
 
-/** The customer's own words about the need, with example prompts. */
+const OTHER = '__other__';
+const ALL_NEEDS = NEED_OPTIONS.flatMap((g) => g.options.map((o) => ({ option: o, purpose: g.purpose })));
+
+/** What the financing is for: a dropdown of common needs, or the customer's own words. */
 export function RequirementField() {
   const requirement = useDraftStore((s) => s.draft.financing.requirement) || '';
   const updateFinancing = useDraftStore((s) => s.updateFinancing);
+  const known = ALL_NEEDS.find((n) => n.option === requirement);
+  // "Something else" stays open while the customer types, even before they have typed anything.
+  const [other, setOther] = useState(!!requirement && !known);
+  const value = known ? known.option : other ? OTHER : '';
+
   return (
     <div>
       <label htmlFor="requirement" className="block text-14 font-medium text-ink">
-        Tell us what you need the financing for <span className="text-primary">*</span>
+        What do you need the financing for? <span className="text-primary">*</span>
       </label>
-      <p className="mt-0.5 text-12 text-muted">In your own words. No need to know our product names.</p>
-      <textarea
+      <p className="mt-0.5 text-12 text-muted">Pick the closest match. Our AI recommends the facility from it.</p>
+      <select
         id="requirement"
-        rows={4}
-        maxLength={400}
-        value={requirement}
-        onChange={(e) => updateFinancing({ requirement: e.target.value, chosenProductId: undefined })}
-        placeholder="e.g. We won a 6-month supply contract and need to buy raw materials before the customer pays"
-        className={`${inputBaseClass} mt-2 min-h-[110px] py-2.5`}
-      />
-      <p className="mt-2 text-12 text-muted">Try an example:</p>
-      <div className="mt-1.5 flex flex-wrap gap-2">
-        {REQUIREMENT_EXAMPLES.map((ex) => (
-          <button
-            key={ex}
-            type="button"
-            onClick={() => updateFinancing({ requirement: ex, chosenProductId: undefined })}
-            className="rounded-full border border-line bg-bg px-3 py-1.5 text-left text-12 text-ink hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            {ex}
-          </button>
+        value={value}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v === OTHER) {
+            setOther(true);
+            updateFinancing({ requirement: '', chosenProductId: undefined });
+            return;
+          }
+          setOther(false);
+          const need = ALL_NEEDS.find((n) => n.option === v);
+          updateFinancing({
+            requirement: v,
+            chosenProductId: undefined,
+            ...(need ? { purpose: need.purpose } : {}),
+          });
+        }}
+        className={`${inputBaseClass} mt-2`}
+      >
+        <option value="" disabled>
+          Select what the financing is for
+        </option>
+        {NEED_OPTIONS.map((g) => (
+          <optgroup key={g.group} label={g.group}>
+            {g.options.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </optgroup>
         ))}
-      </div>
+        <option value={OTHER}>Something else (describe it)</option>
+      </select>
+
+      {value === OTHER && (
+        <div className="mt-3">
+          <label htmlFor="requirement-other" className="block text-14 font-medium text-ink">
+            Describe your need <span className="text-primary">*</span>
+          </label>
+          <textarea
+            id="requirement-other"
+            rows={3}
+            maxLength={400}
+            value={requirement}
+            onChange={(e) => updateFinancing({ requirement: e.target.value, chosenProductId: undefined })}
+            placeholder="e.g. We won a 6-month supply contract and need to buy raw materials before the customer pays"
+            className={`${inputBaseClass} mt-1.5 min-h-[90px] py-2.5`}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -151,7 +188,7 @@ export function RecommendationPanel({
             </span>
             <p className="mt-3 text-16 font-semibold text-ink">Your best-fit facilities appear here</p>
             <p className="mt-1 text-14 text-muted">
-              Describe your need and our AI ranks our facilities against it, your SSM sector and CTOS profile.
+              Choose what the financing is for and our AI ranks our facilities against it, your SSM sector and CTOS profile.
             </p>
           </div>
         ) : thinking ? (

@@ -169,6 +169,44 @@ export function recommendProduct(input: AdvisorInput): Recommendation {
   };
 }
 
+/** Needs the customer can pick from, grouped; each sets the matching purpose. */
+export const NEED_OPTIONS: { group: string; purpose: string; options: string[] }[] = [
+  {
+    group: 'Working capital',
+    purpose: 'Working capital',
+    options: [
+      'Buy stock or raw materials for a new contract',
+      'Bridge cash flow while customers pay their invoices',
+      'Pay suppliers and payroll during peak season',
+      'A revolving credit line to draw as needed',
+    ],
+  },
+  {
+    group: 'Equipment and upgrades',
+    purpose: 'Purchase of equipment',
+    options: [
+      'Buy machinery or automate a production line',
+      'Install solar panels or energy-efficient equipment',
+      'Digitalise the business (software, ERP, e-commerce)',
+      'Buy vehicles or expand the fleet',
+    ],
+  },
+  {
+    group: 'Growth',
+    purpose: 'Business expansion',
+    options: [
+      'Open a new branch, outlet or factory',
+      'Renovate or fit out business premises',
+      'Hire staff and grow the business',
+    ],
+  },
+  {
+    group: 'Refinancing',
+    purpose: 'Refinancing',
+    options: ['Refinance or consolidate existing loans'],
+  },
+];
+
 export const REQUIREMENT_EXAMPLES = [
   'Buy raw materials for a new contract, paid in 90 days',
   'Install a CNC machine and solar panels at our factory',
