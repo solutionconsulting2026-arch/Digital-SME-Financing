@@ -77,6 +77,9 @@ export const FIELD_MAP = {
   secondaryEmail: 'SecondaryEmail', // business owner's email (consent link)
   mykadFileId: 'Lea_ex11_19', // DMS file ID of the uploaded MyKad
   selfieFileId: 'Lea_ex11_22', // DMS file ID of the uploaded selfie
+  bankStatementFileId: 'Lea_ex11_28', // DMS file ID of the bank statements
+  ssmFileId: 'Lea_ex11_30', // DMS file ID of the SSM documents
+  managementAccountsFileId: 'Lea_ex11_31', // DMS file ID of the management account statements
 } as const;
 
 type FieldKey = keyof typeof FIELD_MAP;
@@ -109,6 +112,9 @@ const FIELD_LABELS: [RegExp, string][] = [
   [/mobile/i, FIELD_MAP.mobile],
   [/secondary/i, FIELD_MAP.secondaryEmail],
   [/selfie/i, FIELD_MAP.selfieFileId],
+  [/bank statement/i, FIELD_MAP.bankStatementFileId],
+  [/ssm/i, FIELD_MAP.ssmFileId],
+  [/management account/i, FIELD_MAP.managementAccountsFileId],
   [/mykad.*(upload|document|copy|file|image)|(upload|document|copy|file|image).*mykad/i, FIELD_MAP.mykadFileId],
   [/e-?mail/i, FIELD_MAP.email],
   [/brn/i, FIELD_MAP.brn],
