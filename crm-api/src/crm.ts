@@ -30,7 +30,8 @@
  *
  * Document upload (multipart/form-data to /api/crm/document):
  *   leadId, file  ->  POST {root}/api/v1/document/{objectType}/{leadId}
- *   with relatedobjectid, relatedobjecttype and file.
+ *   with relatedobjectid, relatedobjecttype and file. Returns { ok, fileId }: send that
+ *   file ID in a later update (e.g. mykadFileId -> Lea_ex11_19) to map the document to a field.
  */
 
 declare const process: { env: Record<string, string | undefined> };
@@ -73,6 +74,9 @@ export const FIELD_MAP = {
   mykadNumber: 'Lea_ex9_186',
   ekyc: 'Lea_ex7_81',
   contactNumber: 'Lea_ex3_54',
+  secondaryEmail: 'SecondaryEmail', // business owner's email (consent link)
+  mykadFileId: 'Lea_ex11_19', // DMS file ID of the uploaded MyKad
+  selfieFileId: 'Lea_ex11_22', // DMS file ID of the uploaded selfie
 } as const;
 
 type FieldKey = keyof typeof FIELD_MAP;
@@ -103,6 +107,9 @@ function mapFields(input: unknown): Record<string, string | number> {
 const FIELD_LABELS: [RegExp, string][] = [
   [/contact number/i, FIELD_MAP.contactNumber],
   [/mobile/i, FIELD_MAP.mobile],
+  [/secondary/i, FIELD_MAP.secondaryEmail],
+  [/selfie/i, FIELD_MAP.selfieFileId],
+  [/mykad.*(upload|document|copy|file|image)|(upload|document|copy|file|image).*mykad/i, FIELD_MAP.mykadFileId],
   [/e-?mail/i, FIELD_MAP.email],
   [/brn/i, FIELD_MAP.brn],
   [/company|account/i, 'CompanyName'],
@@ -247,6 +254,36 @@ function clean(value: unknown, max = 100) {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
+/**
+ * The DMS file ID in a document upload response. The CRM names it FileId, but it may sit
+ * under Result / Data or come as an array; the first numeric ID found is used.
+ */
+function findFileId(data: unknown, depth = 0): number | string | undefined {
+  if (!data || typeof data !== 'object' || depth > 4) return undefined;
+  if (Array.isArray(data)) {
+    for (const item of data) {
+      const id = findFileId(item, depth + 1);
+      if (id !== undefined) return id;
+    }
+    return undefined;
+  }
+  const entries = Object.entries(data as Record<string, unknown>);
+  const asId = (v: unknown) => {
+    const one = Array.isArray(v) ? v[0] : v;
+    if (typeof one === 'number' && Number.isFinite(one) && one > 0) return one;
+    if (typeof one === 'string' && /^\d+$/.test(one.trim())) return Number(one.trim());
+    return undefined;
+  };
+  for (const re of [/^file_?id$/i, /^(document|doc|dms|attachment)_?id$/i, /^id$/i]) {
+    for (const [k, v] of entries) if (re.test(k) && asId(v) !== undefined) return asId(v);
+  }
+  for (const [, v] of entries) {
+    const id = findFileId(v, depth + 1);
+    if (id !== undefined) return id;
+  }
+  return undefined;
+}
+
 const MAX_DOC_BYTES = 4 * 1024 * 1024;
 
 export async function handleDocument(request: Request) {
@@ -290,7 +327,9 @@ export async function handleDocument(request: Request) {
     if (!res.ok || !ok) {
       throw new CrmError(first?.Message || `Document upload failed (HTTP ${res.status})`, 502, data);
     }
-    return json({ ok: true, leadId, fileId: first.FileId ?? first.fileId, message: first.Message });
+    const fileId = findFileId(first);
+    if (!fileId) console.warn('[crm] document uploaded but no file ID found in the response');
+    return json({ ok: true, leadId, fileId, message: first.Message });
   } catch (err) {
     const status = err instanceof CrmError ? err.status : 502;
     const message = err instanceof Error ? err.message : 'Document upload failed';
