@@ -7,6 +7,7 @@ import { ReviewStep } from './features/apply/ReviewStep';
 import { Confirmation } from './features/apply/Confirmation';
 import { Tracker } from './features/track/Tracker';
 import { KycFlow } from './features/kyc/KycFlow';
+import { FaqAssistant } from './features/faq/FaqAssistant';
 
 export function App() {
   return (
@@ -29,6 +30,7 @@ export function App() {
             documentsuploadsme repos), served on this domain by vercel.json / vite proxy. */}
         <Route path="*" element={<Navigate to="/apply" replace />} />
       </Routes>
+      <FaqAssistant />
     </BrowserRouter>
   );
 }
