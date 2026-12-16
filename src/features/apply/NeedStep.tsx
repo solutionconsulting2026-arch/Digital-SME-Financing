@@ -9,6 +9,7 @@ import { Button } from '../../components/Button';
 import { Field, inputBaseClass } from '../../components/Field';
 import { MoneySlider } from '../../components/MoneySlider';
 import { MIN_REQUIREMENT, RecommendationPanel, RequirementField, useAiRecommendation } from './AiProductAdvisor';
+import { CompareProducts } from './CompareProducts';
 
 const PURPOSES = ['Working capital', 'Purchase of equipment', 'Business expansion', 'Refinancing', 'Other'];
 
@@ -123,6 +124,14 @@ export function NeedStep() {
               rec={rec}
               hasInput={hasInput}
               thinking={thinking}
+              amount={draft.financing.amount}
+              tenureMonths={draft.financing.tenureMonths}
+              selectedId={draft.productId}
+              onSelect={(id) => updateFinancing({ chosenProductId: id === rec.productId ? undefined : id })}
+            />
+            <CompareProducts
+              rec={rec}
+              hasRecommendation={ready}
               amount={draft.financing.amount}
               tenureMonths={draft.financing.tenureMonths}
               selectedId={draft.productId}

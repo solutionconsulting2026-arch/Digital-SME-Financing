@@ -2,6 +2,7 @@ import { useDraftStore } from '../store/draftStore';
 import type { CrmLeadSync } from '../types/api';
 import { theme } from '../theme';
 import { calcInstalment } from './finance';
+import { businessSector, parseAddress } from './companyMeta';
 
 /**
  * Moves the CRMNEXT lead through the SME Financing process as the customer
@@ -151,6 +152,9 @@ export function leadFields() {
       ? ` [Chosen: ${product?.defaultName} ${draft.financing.aiConfidence}%; AI best: ${theme.products[best]?.defaultName}]`
       : ` [AI best match chosen: ${product?.defaultName} ${draft.financing.aiConfidence}%]`
     : '';
+  const sector = businessSector(draft.company.msic?.code);
+  // City, state, postcode and country from the business (operating) address, else the registered one.
+  const place = parseAddress(draft.company.operatingAddress || draft.company.registeredAddress);
   const purposeText = (requirement ? `${purpose}: ${requirement}` : purpose).slice(0, 200 - aiNote.length) + aiNote;
   return {
     brn: draft.business.brn,
@@ -172,6 +176,13 @@ export function leadFields() {
     mykadNumber: contact?.nric,
     ekyc: allOwnersConsented() ? 'Completed' : 'Pending',
     contactNumber: draft.business.mobile,
+    industry: sector,
+    businessSector: sector,
+    subIndustry: draft.company.msic?.description,
+    financialYear: draft.company.financialYear,
+    totalAssets: num(draft.company.totalAssets),
+    ...place,
+    interestRate: product?.ratePct,
   };
 }
 

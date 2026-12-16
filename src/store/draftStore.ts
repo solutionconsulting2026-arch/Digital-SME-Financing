@@ -67,6 +67,8 @@ function createEmptyDraft(): DraftApplication {
       sameAsRegistered: true,
       employees: '10-25',
       annualTurnover: '1000000',
+      financialYear: String(new Date().getFullYear() - 1),
+      totalAssets: '',
       website: '',
       source: 'SSM',
     },

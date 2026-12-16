@@ -55,6 +55,10 @@ export interface CompanyProfile {
   sameAsRegistered: boolean;
   employees: string;
   annualTurnover: string;
+  /** Latest financial year the figures are for, e.g. "2025". */
+  financialYear?: string;
+  /** Total company assets (RM), as entered. */
+  totalAssets?: string;
   website?: string;
   source?: 'SSM' | 'CTOS' | 'MANUAL';
 }
