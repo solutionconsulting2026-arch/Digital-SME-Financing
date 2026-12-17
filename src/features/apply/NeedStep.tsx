@@ -10,8 +10,10 @@ import { Field, inputBaseClass } from '../../components/Field';
 import { MoneySlider } from '../../components/MoneySlider';
 import { MIN_REQUIREMENT, RecommendationPanel, RequirementField, useAiRecommendation } from './AiProductAdvisor';
 import { CompareProducts } from './CompareProducts';
+import { PropertySection } from './PropertySection';
+import { MAX_LTV_PCT, ltvPct, propertyComplete } from '../../lib/property';
 
-const PURPOSES = ['Working capital', 'Purchase of equipment', 'Business expansion', 'Refinancing', 'Other'];
+const PURPOSES = ['Working capital', 'Purchase of equipment', 'Purchase of property', 'Business expansion', 'Refinancing', 'Other'];
 
 /**
  * Step 3: the customer says how much, for how long and what for. The AI advisor
@@ -28,8 +30,12 @@ export function NeedStep() {
   const product = theme.products[draft.productId];
   const isPurposeValid =
     draft.financing.purpose !== 'Other' || (draft.financing.purposeOther || '').trim().length > 0;
+  const isProperty = draft.productId === 'PROPERTY';
+  const ltv = ltvPct(draft.financing.amount, draft.financing.property?.purchasePrice || 0);
+  const isPropertyValid = !isProperty || (propertyComplete(draft.financing.property) && (ltv ?? 0) <= MAX_LTV_PCT);
   const canContinue =
-    isPurposeValid && (draft.financing.requirement || '').trim().length >= MIN_REQUIREMENT && ready;
+    isPurposeValid &&
+    isPropertyValid && (draft.financing.requirement || '').trim().length >= MIN_REQUIREMENT && ready;
 
   const handleContinue = async () => {
     if (!canContinue) return;
@@ -61,7 +67,8 @@ export function NeedStep() {
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-          <section className="lg:col-span-7 rounded-card border border-line bg-surface p-5 sm:p-6 space-y-5">
+          <div className="lg:col-span-7 space-y-6">
+          <section className="rounded-card border border-line bg-surface p-5 sm:p-6 space-y-5">
             <RequirementField />
 
             <MoneySlider
@@ -118,6 +125,9 @@ export function NeedStep() {
               </Field>
             )}
           </section>
+
+          {isProperty && <PropertySection />}
+          </div>
 
           <div className="lg:col-span-5 lg:sticky lg:top-28 space-y-4">
             <RecommendationPanel

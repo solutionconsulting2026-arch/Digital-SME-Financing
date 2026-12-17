@@ -62,6 +62,18 @@ export const theme = {
       tenures: [12, 24, 36, 48, 60, 84] as const,
       badge: 'Preferential rate',
     },
+    PROPERTY: {
+      id: 'PROPERTY' as const,
+      nameKey: 'products.PROPERTY.name',
+      defaultName: 'SME Property Financing',
+      islamicName: 'Property Financing-i – SME',
+      summary: 'Buy or refinance business premises: shop office, factory, warehouse or office unit.',
+      minAmount: 100000,
+      maxAmount: 5000000,
+      ratePct: 4.65,
+      tenures: [60, 120, 180, 240, 300] as const,
+      badge: 'Up to 90% margin',
+    },
   },
 } as const;
 

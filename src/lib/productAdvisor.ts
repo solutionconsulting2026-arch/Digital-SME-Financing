@@ -50,6 +50,7 @@ const FIT: Record<ProductId, string> = {
   WC_LINE: 'Revolving limit for stock, receivables and seasonal cashflow. Pay interest only on what you draw.',
   TL_BNM: 'Lowest rate, for automation, digitalisation and green investment under the BNM fund.',
   TL_ONLINE: 'Fixed monthly instalments for expansion, renovation, vehicles or refinancing.',
+  PROPERTY: 'Long-tenure financing secured on the premises you buy, up to 90% of the purchase price.',
 };
 
 /** Nearest tenure the product offers. */
@@ -76,6 +77,10 @@ const LEXICON: { product: ProductId; label: string; re: RegExp; weight: number }
   { product: 'TL_ONLINE', label: 'Renovation / fit-out', re: /\b(renovat\w*|fit[- ]?out|refurbish\w*)\b/i, weight: 3 },
   { product: 'TL_ONLINE', label: 'Vehicles / fleet', re: /\b(lorr(y|ies)|truck\w*|van\w*|fleet|vehicle\w*)\b/i, weight: 2 },
   { product: 'TL_ONLINE', label: 'Refinancing', re: /\b(refinanc\w*|consolidat\w*|settle (existing|other) (loan|debt))\b/i, weight: 3 },
+  // SME property financing: buying or refinancing premises
+  { product: 'PROPERTY', label: 'Property purchase', re: /\b(buy\w*|purchas\w*|own) (a |an |our |the )?(own )?(shop ?(office|lot|house)|factory|warehouse|office (unit|space|building)|premises|property|land|building)\b/i, weight: 5 },
+  { product: 'PROPERTY', label: 'Commercial property', re: /\b(shop ?office|shop ?lot|warehouse|industrial (land|lot|building)|commercial property|strata|freehold|leasehold|title)\b/i, weight: 3 },
+  { product: 'PROPERTY', label: 'Stop renting', re: /\b(stop (paying )?rent\w*|instead of rent\w*|currently rent\w*)\b/i, weight: 3 },
   { product: 'TL_ONLINE', label: 'Hiring / growth', re: /\b(hir\w*|new staff|marketing|grow\w*)\b/i, weight: 1 },
 ];
 
@@ -86,6 +91,7 @@ const PURPOSE_BIAS: Record<string, Partial<Record<ProductId, number>>> = {
   'Purchase of equipment': { TL_BNM: 2, TL_ONLINE: 1 },
   'Business expansion': { TL_ONLINE: 2 },
   Refinancing: { TL_ONLINE: 3 },
+  'Purchase of property': { PROPERTY: 4 },
 };
 
 const MANUFACTURING_RE = /\b(manufactur\w*|engineering|fabricat\w*|machin\w*|metal|plastic|electronic)\b/i;
@@ -98,7 +104,7 @@ const yearsSince = (iso?: string) => {
 
 export function recommendProduct(input: AdvisorInput): Recommendation {
   const text = input.requirement.trim();
-  const score: Record<ProductId, number> = { TL_ONLINE: 1, WC_LINE: 0, TL_BNM: 0 };
+  const score: Record<ProductId, number> = { TL_ONLINE: 1, WC_LINE: 0, TL_BNM: 0, PROPERTY: 0 };
   const signals: AdvisorSignal[] = [];
 
   for (const s of LEXICON) {
@@ -116,6 +122,7 @@ export function recommendProduct(input: AdvisorInput): Recommendation {
     score.TL_ONLINE += 1;
     score.TL_BNM += 1;
   }
+  if (input.tenureMonths > 84) score.PROPERTY += 2;
 
   const ranked = (Object.keys(score) as ProductId[]).sort((a, b) => score[b] - score[a]);
   const [best, second] = ranked;
@@ -131,6 +138,7 @@ export function recommendProduct(input: AdvisorInput): Recommendation {
   if (best === 'WC_LINE') reasons.push('Revolving limit: draw when you need cash, pay interest only on what you use.');
   if (best === 'TL_BNM') reasons.push(`Preferential rate from ${product.ratePct}% p.a. for automation, digital and green investment.`);
   if (best === 'TL_ONLINE') reasons.push('Fixed monthly instalments suit a one-off investment that pays back over several years.');
+  if (best === 'PROPERTY') reasons.push('Secured on the premises, so tenure can run up to 25 years with a lower rate.');
   if (manufacturing && best === 'TL_BNM') reasons.push('Your MSIC sector qualifies for BNM productivity funding.');
   if (years !== undefined && years >= 3) reasons.push(`${Math.floor(years)} years in operation on SSM and a CTOS profile on file.`);
   if (input.amount > product.maxAmount) reasons.push(`Amount capped at ${product.maxAmount.toLocaleString('en-MY')} for digital approval.`);
@@ -145,6 +153,8 @@ export function recommendProduct(input: AdvisorInput): Recommendation {
               ? 'If the need is short-term or recurring, your RM can add a revolving line.'
               : second === 'TL_BNM'
               ? `If the spend is on automation or digital tools, ${altProduct.defaultName} offers a lower rate.`
+              : second === 'PROPERTY'
+              ? 'If you are buying the premises, property financing gives a longer tenure and a lower rate.'
               : 'If you prefer fixed instalments, your RM can structure this as a term loan.',
         }
       : undefined;
@@ -198,6 +208,15 @@ export const NEED_OPTIONS: { group: string; purpose: string; options: string[] }
       'Open a new branch, outlet or factory',
       'Renovate or fit out business premises',
       'Hire staff and grow the business',
+    ],
+  },
+  {
+    group: 'Property',
+    purpose: 'Purchase of property',
+    options: [
+      'Buy a shop office or office unit for the business',
+      'Buy a factory or warehouse instead of renting',
+      'Refinance the business premises we already own',
     ],
   },
   {

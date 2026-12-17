@@ -1,4 +1,5 @@
 import { useDraftStore } from '../store/draftStore';
+import { ltvPct, propertySummary } from './property';
 import type { CrmLeadSync } from '../types/api';
 import { theme } from '../theme';
 import { calcInstalment } from './finance';
@@ -156,6 +157,7 @@ export function leadFields() {
   // City, state, postcode and country from the business (operating) address, else the registered one.
   const place = parseAddress(draft.company.operatingAddress || draft.company.registeredAddress);
   const purposeText = (requirement ? `${purpose}: ${requirement}` : purpose).slice(0, 200 - aiNote.length) + aiNote;
+  const property = draft.productId === 'PROPERTY' ? draft.financing.property : undefined;
   return {
     brn: draft.business.brn,
     financingPurpose: purposeText,
@@ -183,6 +185,14 @@ export function leadFields() {
     totalAssets: num(draft.company.totalAssets),
     ...place,
     interestRate: product?.ratePct,
+    ...(property && {
+      propertyType: property.type,
+      propertyAddress: property.address,
+      propertyPrice: num(property.purchasePrice),
+      propertyTitle: `${property.titleType} (${property.tenure})`,
+      propertyLtv: amount && property.purchasePrice ? ltvPct(amount, property.purchasePrice) : undefined,
+      propertySummary: propertySummary(property, amount || 0).slice(0, 500),
+    }),
   };
 }
 
