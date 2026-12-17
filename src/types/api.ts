@@ -130,6 +130,8 @@ export interface DraftApplication {
     aiBestProductId?: ProductId;
     /** Facility the applicant picked from the AI's ranked options, when not the best match. */
     chosenProductId?: ProductId;
+    /** The premises being financed, for SME Property Financing. */
+    property?: PropertyDetails;
   };
   consents: {
     credit: boolean;
@@ -269,4 +271,17 @@ export interface TrackedApplication {
 export interface ApiError {
   code: string;
   message: string;
+}
+
+/** Premises financed under SME Property Financing. */
+export interface PropertyDetails {
+  type: string;
+  address: string;
+  purchasePrice: number;
+  titleType: string;
+  tenure: 'Freehold' | 'Leasehold';
+  /** Built-up area, sq ft. */
+  builtUpSqft?: number;
+  /** Seller or developer. */
+  vendor?: string;
 }

@@ -53,6 +53,8 @@ const PRODUCT_MAP: Record<string, string> = {
   TL_ONLINE: 'Term Loan', // Term Loan – SME Online Financing
   WC_LINE: 'Working Capital Loan', // Working Capital Line / Cash Line-i
   TL_BNM: 'Medium/Long-Term Loan', // Term Loan – BNM Fund (up to 84 months)
+  // SME Property Financing: set CRMNEXT_PRODUCT_PROPERTY once the CRM has a property product.
+  PROPERTY: process.env.CRMNEXT_PRODUCT_PROPERTY || 'Medium/Long-Term Loan',
 };
 
 /** Application field -> CRMNEXT Lead field (API name). LeadName carries the company name. */

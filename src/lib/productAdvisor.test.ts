@@ -28,12 +28,16 @@ describe('recommendProduct', () => {
     expect(r.suggestedTenureMonths).toBe(60);
   });
 
-  it('ranks all three facilities, best match first', () => {
+  it('ranks all four facilities, best match first', () => {
     const r = recommendProduct({ ...base, purpose: 'Purchase of equipment', requirement: 'Install a CNC machine and solar panels at our factory' });
     expect(r.ranked.map((o) => o.productId)[0]).toBe('TL_BNM');
-    expect(new Set(r.ranked.map((o) => o.productId)).size).toBe(3);
+    expect(new Set(r.ranked.map((o) => o.productId)).size).toBe(4);
     expect(r.ranked[0].matchPct).toBe(r.confidence);
     expect(r.ranked[1].matchPct).toBeLessThan(r.ranked[0].matchPct);
     expect(r.ranked[2].matchPct).toBeLessThanOrEqual(r.ranked[1].matchPct);
+  });
+  it('recommends property financing for buying premises', () => {
+    const r = recommendProduct({ ...base, requirement: 'Buy a shop office instead of renting', purpose: 'Purchase of property', tenureMonths: 180 });
+    expect(r.productId).toBe('PROPERTY');
   });
 });

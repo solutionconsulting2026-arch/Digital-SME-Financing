@@ -22,6 +22,11 @@ const DETAILS: Record<ProductId, { repayment: string; bestFor: string; drawdown:
     bestFor: 'Automation, digitalisation, green investment',
     drawdown: 'Full amount at once',
   },
+  PROPERTY: {
+    repayment: 'Fixed monthly instalments, up to 25 years',
+    bestFor: 'Buying or refinancing shop office, factory, warehouse',
+    drawdown: 'To the vendor or developer on completion',
+  },
 };
 
 /** Side-by-side comparison of the facilities, at the customer's amount and tenure. */

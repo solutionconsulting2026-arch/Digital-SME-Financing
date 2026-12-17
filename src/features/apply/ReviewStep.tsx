@@ -4,6 +4,7 @@ import { FileUp, Send, ShieldCheck, UserCheck } from 'lucide-react';
 import { CRM_STAGE, consentRequired, syncCrmLead } from '../../lib/crm';
 import { api, ApiClientError } from '../../lib/api';
 import { scorecardFor } from '../../lib/finance';
+import { propertySummary } from '../../lib/property';
 import { formatDisplayDate, formatRM, maskNRIC } from '../../lib/format';
 import { theme } from '../../theme';
 import { useDraftStore } from '../../store/draftStore';
@@ -135,6 +136,9 @@ export function ReviewStep() {
               label="Purpose"
               value={draft.financing.purpose === 'Other' ? draft.financing.purposeOther : draft.financing.purpose}
             />
+            {draft.productId === 'PROPERTY' && draft.financing.property && (
+              <Item label="Property" value={propertySummary(draft.financing.property, draft.financing.amount)} />
+            )}
           </dl>
         </section>
 
