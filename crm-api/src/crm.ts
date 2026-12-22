@@ -83,7 +83,7 @@ export const FIELD_MAP = {
   bankStatementFileId: 'Lea_ex11_28', // DMS file ID of the bank statements
   ssmFileId: 'Lea_ex11_30', // DMS file ID of the SSM documents
   managementAccountsFileId: 'Lea_ex11_31', // DMS file ID of the management account statements
-  valuationReportFileId: 'DocAiField_8657', // DMS file ID of the property valuation report
+  valuationReportFileId: 'Lea_ex11_57', // DMS file ID of the property valuation report (third-party; defaulted on document updates)
   industry: 'Industry',
   leadSource: 'LeadSource',
   businessSector: 'Lea_ex11_44', // Business Sector (MSIC section)
@@ -392,6 +392,23 @@ export async function handleHealth() {
   }
 }
 
+/** Document file-ID fields the document upload link sends in its update. */
+const DOCUMENT_FIELDS = [main('bankStatementFileId'), main('ssmFileId'), main('managementAccountsFileId')];
+
+/**
+ * The property valuation report comes from the third-party valuer, not the customer.
+ * Whenever a document upload maps its files to the lead, the valuation report field is
+ * set to the valuation report's DMS file ID (CRMNEXT_VALUATION_FILE_ID, default 3235)
+ * unless the update already carries one.
+ */
+function withDefaultValuationReport(fields: Record<string, string | number>) {
+  const field = main('valuationReportFileId');
+  if (field in fields || !DOCUMENT_FIELDS.some((f) => f in fields)) return fields;
+  const raw = env('CRMNEXT_VALUATION_FILE_ID', '3235').trim();
+  const id = /^\d+$/.test(raw) ? Number(raw) : raw;
+  return id === '' ? fields : { ...fields, [field]: id };
+}
+
 export async function handleLead(request: Request) {
   let body: any;
   try {
@@ -448,7 +465,7 @@ export async function handleLead(request: Request) {
           OutputFieldList: ['LeadId', 'StatusCode'],
           ObjectData: { LayoutID: LAYOUT_ID(), ProcessID: PROCESS_ID(), ...extra },
         }),
-        mapFields(body.fields)
+        withDefaultValuationReport(mapFields(body.fields))
       );
       return json({ ok: true, leadId, fieldsSaved, fieldsError, message: result.Message, result: result.Result });
     }
