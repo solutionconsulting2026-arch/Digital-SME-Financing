@@ -83,6 +83,7 @@ export const FIELD_MAP = {
   bankStatementFileId: 'Lea_ex11_28', // DMS file ID of the bank statements
   ssmFileId: 'Lea_ex11_30', // DMS file ID of the SSM documents
   managementAccountsFileId: 'Lea_ex11_31', // DMS file ID of the management account statements
+  valuationReportFileId: 'DocAiField_8657', // DMS file ID of the property valuation report
   industry: 'Industry',
   leadSource: 'LeadSource',
   businessSector: 'Lea_ex11_44', // Business Sector (MSIC section)
@@ -136,6 +137,7 @@ const FIELD_LABELS: [RegExp, string | readonly string[]][] = [
   [/bank statement/i, FIELD_MAP.bankStatementFileId],
   [/ssm/i, FIELD_MAP.ssmFileId],
   [/management account/i, FIELD_MAP.managementAccountsFileId],
+  [/valuation/i, FIELD_MAP.valuationReportFileId],
   [/mykad.*(upload|document|copy|file|image)|(upload|document|copy|file|image).*mykad/i, FIELD_MAP.mykadFileId],
   [/e-?mail/i, 'Email'],
   [/brn/i, FIELD_MAP.brn],
